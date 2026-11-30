@@ -62,7 +62,7 @@ from .progress import AmbiguousChapter, build_progress_filter, line_limit_for_ch
 
 RRF_K = 60
 FAN_OUT_MULTIPLIER = 10
-READ_CHAR_LIMIT = 20000
+READ_CHAR_LIMIT = 12000
 TIMELINE_LIMIT = 40
 ChannelMode = Literal["vector", "fts"]
 
