@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any, ClassVar, Literal
 
@@ -112,6 +113,12 @@ class NoteConfig(ReadFellowModel):
     temperature: float
     top_p: float
     max_tokens: int
+    reasoning_effort: str | None = None
+
+    def fingerprint(self) -> str:
+        return json.dumps(
+            self.model_dump(exclude_none=True), sort_keys=True, ensure_ascii=False
+        )
 
 
 class ChapterSummary(ReadFellowModel):

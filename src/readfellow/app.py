@@ -883,6 +883,7 @@ def _generation_config(
         model=cloud.generation_model,
         base_url=cloud.base_url,
         response_format=cloud.response_format,
+        reasoning_effort=cloud.reasoning_effort,
         temperature=settings.temperature,
         top_p=settings.top_p,
         max_tokens=settings.num_predict,
@@ -908,6 +909,8 @@ def _generate_pending[Item, Result](
         response_format=cloud.response_format,
         settings=settings,
         requests_per_minute=cloud.requests_per_minute,
+        api_key_env=cloud.api_key_env,
+        reasoning_effort=cloud.reasoning_effort,
     )
     failures = []
     written = 0

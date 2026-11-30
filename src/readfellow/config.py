@@ -28,11 +28,16 @@ class OllamaConfig(ReadFellowModel):
     num_ctx: int = 16384
 
 
+API_KEY_ENV = "LLM_API_KEY"
+
+
 class OpenAIConfig(ReadFellowModel):
     model_config = ConfigDict(extra="forbid")
 
     base_url: str = "https://api.b.ai/v1"
     generation_model: str = "qwen3.8-flash"
+    api_key_env: str | None = API_KEY_ENV
+    reasoning_effort: str | None = None
     num_ctx: int = 65536
     requests_per_minute: int | None = Field(default=None, gt=0)
     # json_object for servers without schema-constrained decoding; the prompts

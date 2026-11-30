@@ -150,6 +150,8 @@ uv run readfellow status --collection sample
 
 `uv run readfellow analyze --collection sample [--chapters A-B]` 将所选章节的全文发送到配置的 OpenAI 兼容端点。默认模型为 DeepSeek-V4-Flash，密钥取自环境变量或项目 `.env` 中的 `LLM_API_KEY`。省略范围时处理全书，生成范围独立于阅读进度。先生成摘要，再逐章生成关键时刻和别名关系。两轮独立缓存，每章成功后立即保存。已有的 6a 摘要可以直接复用。最后从所有已有 moments 笔记的章节中找出别名候选，逐条判定。即使指定了 `--chapters`，这一步也覆盖所有有笔记的章节。命令汇报三轮结果，links 一行列出候选、缓存命中、新判定、失败和确认的数量。任一轮失败都会列出类型、章节序号和原因，退出码为 1。
 
+使用本地 llama.cpp 时，在 `config.yaml` 的 `openai` 下把 `base_url` 设为 `http://127.0.0.1:8080/v1`，用 `generation_model` 指定服务加载的模型，设置 `api_key_env: null` 和 `reasoning_effort: none`，删去 `requests_per_minute`，再把 `analysis.concurrency` 设为 `1`。换模型后运行 `analyze` 会启用新的生成配置；要查看原有笔记，换回原配置再运行一次 `analyze`。
+
 `status` 的 `summaries` 行显示当前配置已生成多少章、还缺多少章，以及有多少章因剧透隐藏了摘要。`moments` 行列出已有笔记和待生成的章数、因剧透隐藏的关键时刻条数，以及因引文或人物称呼检查失败而丢弃的条数。`links` 行显示本轮候选中已有判定的条数，以及其中已确认的条数。
 
 ## 4. 防剧透：阅读进度限制

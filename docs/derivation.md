@@ -28,6 +28,8 @@
 
 - `ollama.py` 用纯 `urllib` 调 `/api/generate`。生成走**约束解码**：`format` 传 JSON schema（`ANALYSIS_RESPONSE_SCHEMA`），不传 `"json"`，因为后者只保证能解析，裸字符串在数组里也是合法 JSON。
 - 采样参数全部来自 `DerivationSettings`（Qwen3 官方 non-thinking 推荐值，temperature 0.7）。**不用贪心解码**：贪心会让 retry 逐字节重放同一个坏结果。
+- `openai.api_key_env` 指定密钥的变量名，默认是 `LLM_API_KEY`。设为 `null` 时跳过密钥读取，客户端使用占位值。
+- 只有配置了 `openai.reasoning_effort`，请求和笔记指纹才会带上这个值。本地 llama.cpp 可设为字符串 `none` 来关闭思考。
 - `openai_compat.py` 用 `json_schema` + `strict` 约束输出，采样参数只传 `temperature`、`top_p` 和 `max_tokens`。响应含有思考内容或思考 token 数非零时，生成器立即抛出 `GenerationRejected`。首次请求与 429 重试共用每分钟的请求配额。429 优先按 `retry-after` 等待，缺少该响应头时依次等 2、4、8 秒，最多等 30 秒，最多重试 15 次。
 
 ## 证据锚定与丢弃计数

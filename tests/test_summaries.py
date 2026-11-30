@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from readfellow import app, cli
+from readfellow.models import NoteConfig
 from readfellow.openai_compat import GenerationRejected
 
 
@@ -141,3 +142,25 @@ def test_summary_cache_tracks_chapter_body_across_rebuild(summaries, capsys):
     app.index_document(config, source, "books", options=options)
     assert run("status") == 0
     assert "summaries: 1/2, pending 1, spoiler 0" in capsys.readouterr().out
+
+
+def test_reasoning_effort_preserves_or_changes_note_fingerprint():
+    legacy_fields = {
+        "prompt_version": "摘要",
+        "schema_version": 1,
+        "model": "test",
+        "base_url": "http://localhost/v1",
+        "response_format": "json_schema",
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "max_tokens": 512,
+    }
+    config = NoteConfig(**legacy_fields)
+    assert config.fingerprint() == json.dumps(
+        legacy_fields, sort_keys=True, ensure_ascii=False
+    )
+    local = config.model_copy(update={"reasoning_effort": "none"})
+    assert json.loads(local.fingerprint()) == {
+        **legacy_fields,
+        "reasoning_effort": "none",
+    }

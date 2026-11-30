@@ -7,10 +7,8 @@ from typing import Any
 
 from openai import OpenAI, RateLimitError
 
-from .config import read_secret
+from .config import API_KEY_ENV, read_secret
 from .models import DerivationSettings
-
-API_KEY_ENV = "LLM_API_KEY"
 
 
 class OpenAICompatError(RuntimeError):
@@ -29,17 +27,20 @@ class OpenAICompatGenerator:
         model: str,
         settings: DerivationSettings,
         response_format: str = "json_schema",
+        api_key_env: str | None = API_KEY_ENV,
+        reasoning_effort: str | None = None,
         requests_per_minute: int | None = None,
         sleep: Callable[[float], None] = time.sleep,
         client: OpenAI | None = None,
     ) -> None:
         if client is None:
-            api_key = read_secret(API_KEY_ENV)
+            api_key = read_secret(api_key_env) if api_key_env is not None else "local"
             if not api_key:
-                raise OpenAICompatError(f"set {API_KEY_ENV} in the environment or .env")
+                raise OpenAICompatError(f"set {api_key_env} in the environment or .env")
             client = OpenAI(
                 base_url=base_url, api_key=api_key, timeout=600, max_retries=0
             )
+        self.reasoning_effort = reasoning_effort
         self.sleep = sleep
         self.interval = 60 / requests_per_minute if requests_per_minute else 0
         self.next_request = 0.0
@@ -58,6 +59,9 @@ class OpenAICompatGenerator:
                 "type": "json_schema",
                 "json_schema": {"name": "readfellow", "strict": True, "schema": schema},
             }
+        options = {}
+        if self.reasoning_effort is not None:
+            options["reasoning_effort"] = self.reasoning_effort
         for attempt in range(16):
             if self.interval:
                 with self.lock:
@@ -73,6 +77,7 @@ class OpenAICompatGenerator:
                     temperature=settings.temperature,
                     top_p=settings.top_p,
                     max_tokens=settings.num_predict,
+                    **options,
                 )
                 break
             except RateLimitError as exc:

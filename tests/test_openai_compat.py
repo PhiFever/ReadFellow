@@ -153,3 +153,29 @@ def test_rate_limit_backoff(headers, delays):
     )
     assert generator.generate_json("原文", {}) == '{"summary":"正文"}'
     assert waits == delays
+
+
+def test_local_client_skips_secret_lookup(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "cloud-key")
+    monkeypatch.setattr("readfellow.openai_compat.read_secret", pytest.fail)
+    generator = OpenAICompatGenerator(
+        base_url="http://127.0.0.1:8080/v1",
+        model="local",
+        settings=DerivationSettings(),
+        api_key_env=None,
+    )
+    with generator.client as client:
+        assert client.api_key and client.api_key != "cloud-key"
+
+
+def test_generation_sends_configured_reasoning_effort():
+    client = FakeClient()
+    generator = OpenAICompatGenerator(
+        base_url="http://127.0.0.1:8080/v1",
+        model="local",
+        settings=DerivationSettings(),
+        client=client,
+        reasoning_effort="none",
+    )
+    generator.generate_json("原文", {})
+    assert client.kwargs["reasoning_effort"] == "none"

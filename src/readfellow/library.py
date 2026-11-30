@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import sqlite3
 import unicodedata
@@ -192,9 +191,7 @@ class SqliteChunkStore:
                 db.commit()
 
     def activate_config(self, kind: str, config: NoteConfig) -> int:
-        fingerprint = json.dumps(
-            config.model_dump(), sort_keys=True, ensure_ascii=False
-        )
+        fingerprint = config.fingerprint()
         with self._db as db:
             db.execute(
                 "INSERT OR IGNORE INTO note_configs(kind, fingerprint, activated) VALUES (?, ?, 0)",
