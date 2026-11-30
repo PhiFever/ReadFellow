@@ -42,6 +42,7 @@ from .models import (
     LinkSource,
     Moment,
     MomentEntry,
+    MomentKind,
     NoteConfig,
     NotesChapter,
     NotesResult,
@@ -49,6 +50,9 @@ from .models import (
     ReaderState,
     ReadLine,
     ReadResult,
+    TermCount,
+    TimelineMoment,
+    TimelineResult,
     TocEntry,
     TocResult,
 )
@@ -59,6 +63,7 @@ from .progress import AmbiguousChapter, build_progress_filter, line_limit_for_ch
 RRF_K = 60
 FAN_OUT_MULTIPLIER = 10
 READ_CHAR_LIMIT = 60000
+TIMELINE_LIMIT = 40
 ChannelMode = Literal["vector", "fts"]
 
 
@@ -494,6 +499,39 @@ def read_passage(
         return result
 
 
+def _visible_notes(
+    book: _IndexedBook, chapters: tuple[int, int] | None
+) -> Iterator[tuple[ChapterBoundary, ChapterMoments | None]]:
+    cap = book.chapter_line_limit()
+    notes = book.store.notes(
+        ChapterMoments, ordinals=chapters, visible_only=True, end=cap
+    )
+    for c in book.chapters:
+        if chapters and not chapters[0] <= c.ordinal <= chapters[1]:
+            continue
+        if cap is not None and c.line_end > cap:
+            continue
+        yield c, notes.get(c.content_hash)
+
+
+def _note_entries(
+    chapter: ChapterBoundary, note: ChapterMoments, source_path: str
+) -> Iterator[MomentEntry | IdentityEntry]:
+    for item in [*note.moments, *note.identities]:
+        if isinstance(item, Moment) and item.hidden:
+            continue
+        fields = item.model_dump(exclude={"hidden"})
+        fields.update(
+            source_path=source_path,
+            line_start=chapter.line_start + item.line_start - 1,
+            line_end=chapter.line_start + item.line_end - 1,
+        )
+        if isinstance(item, Moment):
+            yield MomentEntry(**fields)
+        else:
+            yield IdentityEntry(**fields)
+
+
 def read_notes(
     config: ReadFellowConfig,
     collection: str,
@@ -502,19 +540,11 @@ def read_notes(
     progress: ProgressLimit | None = None,
 ) -> NotesResult:
     with _read_collection(config, collection, progress) as book:
-        cap = book.chapter_line_limit()
-        notes = book.store.notes(
-            ChapterMoments, ordinals=chapters, visible_only=True, end=cap
-        )
         result = NotesResult(
             progress=book.progress.description, chapters=[], truncated=False
         )
         remaining = READ_CHAR_LIMIT
-        for c in book.chapters:
-            if not chapters[0] <= c.ordinal <= chapters[1] or (
-                cap is not None and c.line_end > cap
-            ):
-                continue
+        for c, note in _visible_notes(book, chapters):
             chapter = NotesChapter(
                 ordinal=c.ordinal,
                 reference=c.reference,
@@ -524,41 +554,49 @@ def read_notes(
                 moments=[],
                 identities=[],
             )
-            note = notes.get(c.content_hash)
             items = (
-                [m for m in note.moments if not m.hidden] + note.identities
-                if note
-                else []
+                list(_note_entries(c, note, book.manifest.source_path)) if note else []
             )
             size = len(chapter.heading()) + 1 + (0 if items else len("no notes\n"))
             if size > remaining:
                 result.truncated = True
                 break
             remaining -= size
-            for item in items:
-                fields = item.model_dump(exclude={"hidden"})
-                fields.update(
-                    source_path=book.manifest.source_path,
-                    line_start=c.line_start + item.line_start - 1,
-                    line_end=c.line_start + item.line_end - 1,
-                )
-                if isinstance(item, Moment):
-                    entry = MomentEntry(**fields)
-                    target = chapter.moments
-                else:
-                    entry = IdentityEntry(**fields)
-                    target = chapter.identities
+            for entry in items:
                 size = len(entry.rendered()) + 1
                 if size > remaining:
                     result.truncated = True
                     break
                 remaining -= size
-                target.append(entry)
+                if isinstance(entry, MomentEntry):
+                    chapter.moments.append(entry)
+                else:
+                    chapter.identities.append(entry)
             if not items or chapter.moments or chapter.identities:
                 result.chapters.append(chapter)
             if result.truncated:
                 break
         return result
+
+
+def _alias_component(
+    book: _IndexedBook, name: str
+) -> tuple[set[str], list[IdentityLink]]:
+    neighbors = defaultdict(set)
+    earliest = {}
+    for link in book.store.visible_links(book.chapter_line_limit()):
+        neighbors[link.alias].add(link.name)
+        neighbors[link.name].add(link.alias)
+        earliest.setdefault(frozenset((link.alias, link.name)), link)
+
+    seen = {name}
+    queue = deque([name])
+    while queue:
+        new = neighbors[queue.popleft()] - seen
+        seen.update(new)
+        queue.extend(new)
+
+    return seen, [link for link in earliest.values() if link.alias in seen]
 
 
 def aliases(
@@ -571,20 +609,7 @@ def aliases(
     name = name.strip()
     with _read_collection(config, collection, progress) as book:
         chapters = {chapter.ordinal: chapter for chapter in book.chapters}
-        neighbors = defaultdict(set)
-        earliest = {}
-        for link in book.store.visible_links(book.chapter_line_limit()):
-            neighbors[link.alias].add(link.name)
-            neighbors[link.name].add(link.alias)
-            earliest.setdefault(frozenset((link.alias, link.name)), link)
-
-        seen = {name}
-        queue = deque([name])
-        while queue:
-            new = neighbors[queue.popleft()] - seen
-            seen.update(new)
-            queue.extend(new)
-
+        _, links = _alias_component(book, name)
         return AliasesResult(
             progress=book.progress.description,
             name=name,
@@ -596,9 +621,62 @@ def aliases(
                     title=chapters[link.ordinal].title,
                     source_path=book.manifest.source_path,
                 )
-                for link in earliest.values()
-                if link.alias in seen
+                for link in links
             ],
+        )
+
+
+def timeline(
+    config: ReadFellowConfig,
+    name: str,
+    collection: str,
+    *,
+    kind: MomentKind | None = None,
+    min_importance: int = 3,
+    chapters: tuple[int, int] | None = None,
+    progress: ProgressLimit | None = None,
+) -> TimelineResult:
+    if not 1 <= min_importance <= 5:
+        raise ValueError("min_importance must be between 1 and 5")
+    name = name.strip()
+    with _read_collection(config, collection, progress) as book:
+        names, _ = _alias_component(book, name)
+        moments = []
+        omitted = 0
+        next_chapters = None
+        for chapter, note in _visible_notes(book, chapters):
+            if not note:
+                continue
+            entries = _note_entries(chapter, note, book.manifest.source_path)
+            for entry in sorted(
+                (e for e in entries if isinstance(e, MomentEntry)),
+                key=lambda m: m.line_start,
+            ):
+                if (
+                    entry.importance < min_importance
+                    or (kind and kind != entry.kind)
+                    or names.isdisjoint(entry.characters)
+                ):
+                    continue
+                if len(moments) == TIMELINE_LIMIT:
+                    omitted += 1
+                    first = next_chapters[0] if next_chapters else chapter.ordinal
+                    next_chapters = (first, chapter.ordinal)
+                else:
+                    moments.append(
+                        TimelineMoment(
+                            **entry.model_dump(),
+                            ordinal=chapter.ordinal,
+                            title=chapter.title,
+                        )
+                    )
+        return TimelineResult(
+            progress=book.progress.description,
+            name=name,
+            names=sorted(names - {name}),
+            moments=moments,
+            omitted=omitted,
+            next_chapters=next_chapters,
         )
 
 
@@ -608,12 +686,20 @@ def find_text(
     collection: str,
     *,
     chapters: tuple[int, int] | None = None,
+    expand_aliases: bool = False,
     limit: int = 50,
     progress: ProgressLimit | None = None,
 ) -> FindResult:
+    if expand_aliases:
+        query = query.strip()
     if not query or limit < 0:
         raise ValueError("find requires a nonempty term and a nonnegative limit")
     with _read_collection(config, collection, progress) as book:
+        terms = [query]
+        if expand_aliases:
+            names, _ = _alias_component(book, query)
+            terms.extend(sorted(names - {query}))
+        term_counts = dict.fromkeys(terms, 0)
         counts = []
         hits = []
         cap = book.chapter_line_limit()
@@ -623,18 +709,25 @@ def find_text(
         for chapter, texts in _visible_chapters(book, cap, chapters):
             count = 0
             for number, text in enumerate(texts, chapter.line_start):
-                offset = text.find(query)
-                if offset < 0:
+                earliest = None
+                for term in terms:
+                    offset = text.find(term)
+                    if offset >= 0:
+                        term_counts[term] += 1
+                        if earliest is None or offset < earliest[0]:
+                            earliest = (offset, term)
+                if earliest is None:
                     continue
                 count += 1
                 if len(hits) < limit:
+                    offset, matched = earliest
                     hits.append(
                         LineHit(
                             number=number,
                             ordinal=chapter.ordinal,
                             title=chapter.title,
                             snippet=text[
-                                max(0, offset - 60) : offset + len(query) + 60
+                                max(0, offset - 60) : offset + len(matched) + 60
                             ],
                         )
                     )
@@ -658,6 +751,9 @@ def find_text(
             total_chapters=len(counts),
             chapters=counts,
             hits=hits,
+            terms=[TermCount(term=t, lines=n) for t, n in term_counts.items()]
+            if expand_aliases
+            else [],
         )
 
 

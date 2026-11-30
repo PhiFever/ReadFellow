@@ -138,11 +138,13 @@ uv run readfellow status --collection sample
 
 `toc [--chapters A-B]` 给出目录序号、卷章、标题、行范围和可读字数。用 `read --chapters A-B` 按目录序号翻阅，或用 `read --lines A-B` 按源文件行号读取。两个范围都接受单个数字。输出超过 60000 字符时可缩小范围继续阅读。
 
-`find 词 [--chapters A-B] [--limit N]` 在章节原文中查找区分大小写的精确子串，汇总可读范围里的命中行数和每章计数，默认展示前 50 条。整章可读且摘要通过防剧透检查时，`find` 在每章计数后附上摘要，`toc` 同时列出摘要和标签。三个命令都支持 `--json`。
+`find 词 [--chapters A-B] [--limit N]` 在章节原文中查找区分大小写的精确子串，汇总可读范围里的命中行数和每章计数，默认展示前 50 条。整章可读且摘要通过防剧透检查时，`find` 在每章计数后附上摘要，`toc` 同时列出摘要和标签。三个命令都支持 `--json`。加上 `find --aliases` 会同时查找进度内已确认的别名，列出各称呼的命中行数。同一行可以命中多个称呼，总数只计一次。
 
 `uv run readfellow notes --collection sample --chapters 2-5` 按目录序号查看关键时刻和别名关系。每条附原文、源路径和行号。只列整章已读的章节，没有可见条目时显示 `no notes`。支持 `--json`，超过 60000 字符时会提示缩小范围。
 
 `uv run readfellow aliases 铁拳 --collection sample` 查询进度内已确认的别名，包括通过其他称呼连起来的关系。每对称呼附最早的引文、章节和源文件行号。支持 `--json` 和与 `read` 相同的单次进度限制。
+
+`uv run readfellow timeline 向山 --collection sample` 按章查看人物的关键时刻，自动合并进度内已确认的别名。默认只列重要度至少为 3 的前 40 条。可用 `--min-importance 1` 查看所有重要度，用 `--kind 抉择` 筛选类别，用 `--chapters A-B` 缩小目录范围。每条附原文引文和行号，支持 `--json`。
 
 ### 逐章生成摘要和笔记
 

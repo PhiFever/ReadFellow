@@ -180,6 +180,20 @@ class MomentEntry(MomentFields, NoteCitation):
         return f"[{self.importance} {self.kind}] {'、'.join(self.characters)}：{self.description}{trait}\n{self.citation()}"
 
 
+class TimelineMoment(MomentEntry, frozen=True):
+    ordinal: int
+    title: str
+
+
+class TimelineResult(ReadFellowModel, frozen=True):
+    progress: str
+    name: str
+    names: list[str]
+    moments: list[TimelineMoment]
+    omitted: int
+    next_chapters: tuple[int, int] | None
+
+
 class IdentityEntry(IdentityFields, NoteCitation):
     def rendered(self) -> str:
         return f"= {self.alias} → {self.name}\n{self.citation()}"
@@ -279,12 +293,18 @@ class LineHit(ReadFellowModel):
     snippet: str
 
 
+class TermCount(ReadFellowModel, frozen=True):
+    term: str
+    lines: int
+
+
 class FindResult(ReadFellowModel):
     progress: str
     total_lines: int
     total_chapters: int
     chapters: list[ChapterHits]
     hits: list[LineHit]
+    terms: list[TermCount] = Field(default_factory=list)
 
 
 class ProgressFields(ReadFellowModel):

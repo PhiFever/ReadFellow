@@ -4,7 +4,9 @@ import argparse
 import json
 import re
 import sys
+from itertools import groupby
 from pathlib import Path
+from typing import get_args
 
 from .app import (
     AnalyzeProgress,
@@ -26,12 +28,13 @@ from .app import (
     set_progress,
     show_progress,
     table_of_contents,
+    timeline,
 )
 from .app import (
     fetch_chunk as fetch_chunk_workflow,
 )
 from .config import CONFIG_FILE, ReadFellowConfig, load_config
-from .models import Evidence, ProgressFilter
+from .models import Evidence, MomentKind, ProgressFilter
 
 
 def valid_collection_name(value: str) -> str:
@@ -140,6 +143,14 @@ def build_parser(config: ReadFellowConfig) -> argparse.ArgumentParser:
         "aliases", help="list confirmed aliases within progress"
     )
     alias_cmd.add_argument("name", help="character name to look up")
+    timeline_cmd = subparsers.add_parser(
+        "timeline", help="list a character's chapter moments"
+    )
+    timeline_cmd.add_argument("name", help="character name to look up")
+    timeline_cmd.add_argument("--kind", choices=get_args(MomentKind))
+    timeline_cmd.add_argument(
+        "--min-importance", type=int, choices=range(1, 6), default=3
+    )
     ranges = read.add_mutually_exclusive_group(required=True)
     ranges.add_argument(
         "--chapters", type=number_range, metavar="A[-B]", help="inclusive toc ordinals"
@@ -150,12 +161,15 @@ def build_parser(config: ReadFellowConfig) -> argparse.ArgumentParser:
     find = subparsers.add_parser(
         "find", help="find lines containing an exact substring"
     )
+    find.add_argument(
+        "--aliases", action="store_true", help="include confirmed aliases"
+    )
     find.add_argument("term", help="case-sensitive substring")
     analyze_cmd = subparsers.add_parser(
         "analyze", help="generate and cache summaries and chapter notes"
     )
     add_collection(analyze_cmd)
-    for cmd in (analyze_cmd, find, toc, notes):
+    for cmd in (analyze_cmd, find, toc, notes, timeline_cmd):
         cmd.add_argument(
             "--chapters",
             type=number_range,
@@ -166,7 +180,7 @@ def build_parser(config: ReadFellowConfig) -> argparse.ArgumentParser:
     find.add_argument(
         "--limit", type=int, default=50, help="maximum example lines (default 50)"
     )
-    for cmd in (toc, read, find, notes, alias_cmd):
+    for cmd in (toc, read, find, notes, alias_cmd, timeline_cmd):
         add_collection(cmd)
         add_progress_args(cmd)
         cmd.add_argument("--json", action="store_true", help="print one JSON object")
@@ -342,6 +356,33 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
                 print(
                     f"{link.alias} = {link.name}\t{link.ordinal}\t{link.title}\t{link.citation().lstrip()}"
                 )
+    elif args.command == "timeline":
+        result = timeline(
+            config,
+            args.name,
+            args.collection,
+            chapters=args.chapters,
+            kind=args.kind,
+            min_importance=args.min_importance,
+            progress=progress,
+        )
+        if not args.json:
+            heading = result.name
+            if result.names:
+                heading += " = " + "、".join(result.names)
+            print(heading if result.moments else heading + ": no moments")
+            for (ordinal, title), entries in groupby(
+                result.moments, key=lambda m: (m.ordinal, m.title)
+            ):
+                print(f"{ordinal}\t{title}")
+                for entry in entries:
+                    print(entry.rendered())
+            if result.next_chapters:
+                first, last = result.next_chapters
+                print(
+                    f"{result.omitted} more not shown; use --chapters {first}-{last}",
+                    file=sys.stderr,
+                )
     elif args.command == "notes":
         result = read_notes(
             config, args.collection, chapters=args.chapters, progress=progress
@@ -360,12 +401,15 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
             args.collection,
             chapters=args.chapters,
             limit=args.limit,
+            expand_aliases=args.aliases,
             progress=progress,
         )
         if not args.json:
             print(
                 f"{result.total_lines} matching lines in {result.total_chapters} chapters"
             )
+            for term in result.terms:
+                print(f"{term.term}\t{term.lines}")
             for chapter in result.chapters:
                 suffix = f"\t{chapter.summary}" if chapter.summary else ""
                 print(f"{chapter.ordinal}\t{chapter.title}\t{chapter.count}{suffix}")
@@ -554,7 +598,7 @@ def main(argv: list[str] | None = None) -> int:
             return command_analyze(args, config)
         if args.command == "progress":
             return command_progress(args, config)
-        if args.command in ("toc", "read", "find", "notes", "aliases"):
+        if args.command in ("toc", "read", "find", "notes", "aliases", "timeline"):
             return command_reading(args, config)
         if args.command == "index":
             return command_index(args, config)
