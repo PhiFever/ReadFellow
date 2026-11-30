@@ -284,6 +284,7 @@ class ReadResult(ReadFellowModel):
     lines: list[ReadLine]
     clipped_at: int | None
     truncated: bool
+    next_lines: tuple[int, int] | None = None
 
 
 class ChapterHits(ReadFellowModel):

@@ -127,3 +127,49 @@ def test_rebuild_preserves_and_invalidates_progress(book, indexed_cli, capsys):
     assert indexed_cli("toc") != 0
     err = capsys.readouterr().err
     assert "progress is stale" in err and "progress set" in err
+
+
+def test_compact_find_keeps_all_counts_and_reports_omitted_lines(
+    indexed_cli, capsys, monkeypatch
+):
+    monkeypatch.setattr("readfellow.cli.CHAPTER_DETAIL_LIMIT", 1)
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "尤基", "--limit", "0") == 0
+    output = capsys.readouterr()
+    assert output.out.splitlines() == ["2 matching lines in 2 chapters", "1:1 2:1"]
+    assert "ordinal:count" in output.err
+    assert (
+        "2 matching lines not shown; use --chapters 1-2 or a larger --limit"
+        in output.err
+    )
+
+
+def test_compact_toc_preserves_partial_chapter(indexed_cli, capsys, monkeypatch):
+    monkeypatch.setattr("readfellow.cli.CHAPTER_DETAIL_LIMIT", 1)
+    assert indexed_cli("progress", "set", "--line", "3") == 0
+    capsys.readouterr()
+    assert indexed_cli("toc", "--chapters", "1-2") == 0
+    output = capsys.readouterr()
+    assert output.out.splitlines() == ["1\t第一章 开始", "2\t第二章 之后 (unfinished)"]
+    assert "--chapters 1-1" in output.err
+
+
+def test_read_resumes_partial_line_within_progress(indexed_cli, capsys, monkeypatch):
+    monkeypatch.setattr(app, "READ_CHAR_LIMIT", 26)
+    assert indexed_cli("progress", "set", "--line", "3") == 0
+    capsys.readouterr()
+    assert indexed_cli("read", "--chapters", "1-2", "--json") == 0
+    output = capsys.readouterr()
+    first = json.loads(output.out)
+    assert first["lines"][-1] == {"number": 2, "text": "尤基修好"}
+    assert first["next_lines"] == [2, 3]
+    assert "26 character limit reached; continue with --lines 2-3" in output.err
+    assert indexed_cli("read", "--lines", "2-3", "--json") == 0
+    second = json.loads(capsys.readouterr().out)
+    assert second["lines"][0] == {"number": 2, "text": "尤基修好了机器。"}
+    assert second["next_lines"] == [3, 3]
+    assert indexed_cli("read", "--lines", "3-3", "--json") == 0
+    last = json.loads(capsys.readouterr().out)
+    assert last["lines"] == [{"number": 3, "text": "第二章 之后"}]
+    assert last["next_lines"] is None

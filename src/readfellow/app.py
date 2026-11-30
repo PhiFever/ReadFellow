@@ -62,7 +62,7 @@ from .progress import AmbiguousChapter, build_progress_filter, line_limit_for_ch
 
 RRF_K = 60
 FAN_OUT_MULTIPLIER = 10
-READ_CHAR_LIMIT = 60000
+READ_CHAR_LIMIT = 20000
 TIMELINE_LIMIT = 40
 ChannelMode = Literal["vector", "fts"]
 
@@ -491,6 +491,7 @@ def read_passage(
                     if room >= 0:
                         result.lines.append(ReadLine(number=number, text=text[:room]))
                     result.truncated = True
+                    result.next_lines = (number, end)
                     return result
                 result.lines.append(row)
                 remaining -= size

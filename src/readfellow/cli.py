@@ -4,10 +4,11 @@ import argparse
 import json
 import re
 import sys
-from itertools import groupby
+from itertools import batched, groupby
 from pathlib import Path
 from typing import get_args
 
+from . import app
 from .app import (
     AnalyzeProgress,
     ChannelStatus,
@@ -35,6 +36,8 @@ from .app import (
 )
 from .config import CONFIG_FILE, ReadFellowConfig, load_config
 from .models import Evidence, MomentKind, ProgressFilter
+
+CHAPTER_DETAIL_LIMIT = 150
 
 
 def valid_collection_name(value: str) -> str:
@@ -329,9 +332,21 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
             config, args.collection, chapters=args.chapters, progress=progress
         )
         if not args.json:
+            compact = len(result.chapters) > CHAPTER_DETAIL_LIMIT
+            if compact:
+                first = result.chapters[0].ordinal
+                print(
+                    f"use --chapters {first}-{first + CHAPTER_DETAIL_LIMIT - 1} "
+                    f"(at most {CHAPTER_DETAIL_LIMIT} chapters) for volume, chapter, "
+                    "line range, character count and summary",
+                    file=sys.stderr,
+                )
             for c in result.chapters:
-                suffix = f"\t{c.summary}\t{','.join(c.tags)}" if c.summary else ""
                 partial = " (unfinished)" if c.partial else ""
+                if compact:
+                    print(f"{c.ordinal}\t{c.title}{partial}")
+                    continue
+                suffix = f"\t{c.summary}\t{','.join(c.tags)}" if c.summary else ""
                 print(
                     f"{c.ordinal}\t{c.reference}\t{c.title}\t{c.line_start}-{c.line_end}\t{c.characters}{partial}{suffix}"
                 )
@@ -410,13 +425,42 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
             )
             for term in result.terms:
                 print(f"{term.term}\t{term.lines}")
-            for chapter in result.chapters:
-                suffix = f"\t{chapter.summary}" if chapter.summary else ""
-                print(f"{chapter.ordinal}\t{chapter.title}\t{chapter.count}{suffix}")
+            if result.total_chapters > CHAPTER_DETAIL_LIMIT:
+                first = result.chapters[0].ordinal
+                for group in batched(result.chapters, 20):
+                    print(" ".join(f"{c.ordinal}:{c.count}" for c in group))
+                print(
+                    f"chapters listed as ordinal:count; use --chapters {first}-{first + CHAPTER_DETAIL_LIMIT - 1} "
+                    "for titles and summaries",
+                    file=sys.stderr,
+                )
+            else:
+                for chapter in result.chapters:
+                    suffix = f"\t{chapter.summary}" if chapter.summary else ""
+                    print(
+                        f"{chapter.ordinal}\t{chapter.title}\t{chapter.count}{suffix}"
+                    )
             for hit in result.hits:
                 print(f"{hit.number}\t{hit.ordinal}\t{hit.title}\t{hit.snippet}")
+            omitted = result.total_lines - len(result.hits)
+            if omitted:
+                first = (
+                    result.hits[-1].ordinal
+                    if result.hits
+                    else result.chapters[0].ordinal
+                )
+                last = result.chapters[-1].ordinal
+                print(
+                    f"{omitted} matching lines not shown; use --chapters {first}-{last} "
+                    "or a larger --limit",
+                    file=sys.stderr,
+                )
     if args.command in ("read", "notes") and result.truncated:
-        print("60000 character limit reached; narrow the range", file=sys.stderr)
+        hint = "narrow the range"
+        if args.command == "read":
+            first, last = result.next_lines
+            hint = f"continue with --lines {first}-{last}"
+        print(f"{app.READ_CHAR_LIMIT} character limit reached; {hint}", file=sys.stderr)
     if args.json:
         print(json.dumps(result.model_dump(), ensure_ascii=False))
     elif result.progress:
