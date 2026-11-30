@@ -1,7 +1,9 @@
 # 全量 MVP 执行 Runbook
 
 日期：2026-07-27
-状态：**四条链路都可全量跑**（派生管线的阻塞已按 `docs/archive/derivation-hardening-plan.md` 修复并在 20 chunk 上验收）
+状态：**历史记录，不要照着执行**。`graph-index` 已删除，存储已换成每本书一个 SQLite 库，`analyze` 改为按章调用 OpenAI 兼容端点，下文的步骤、产物路径和耗时都是 2026-07-27 的旧系统。现在的命令看 `README.md`，`analyze` 的用时和费用看 `docs/spec/reading-architecture-plan.md` 第 6 步的「生成结果」和第 9 步。
+
+以下为原文。当时的状态：四条链路都可全量跑（派生管线的阻塞已按 `docs/archive/derivation-hardening-plan.md` 修复并在 20 chunk 上验收）。
 
 本文档记录对 `corpus/samples/赛博英雄传.txt` 做一次完整分析的执行步骤与实测成本基线。所有数字来自 2026-07-27 在本机（Ollama + `qwen3:8b` + `qwen3-embedding:8b`）的实测，不是估算。
 
