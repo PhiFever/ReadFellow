@@ -129,6 +129,18 @@ def test_rebuild_preserves_and_invalidates_progress(book, indexed_cli, capsys):
     assert "progress is stale" in err and "progress set" in err
 
 
+def test_find_no_matches_suggests_searching_book_words(indexed_cli, capsys):
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "美式") == 0
+    output = capsys.readouterr()
+    assert output.out.splitlines() == ["0 matching lines in 0 chapters"]
+    assert (
+        "no line contains this exact text; find does not match synonyms or themes, "
+        "so search a name or a word the book itself uses" in output.err
+    )
+
+
 def test_compact_find_keeps_all_counts_and_reports_omitted_lines(
     indexed_cli, capsys, monkeypatch
 ):

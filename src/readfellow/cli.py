@@ -423,6 +423,12 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
             print(
                 f"{result.total_lines} matching lines in {result.total_chapters} chapters"
             )
+            if result.total_lines == 0:
+                print(
+                    "no line contains this exact text; find does not match synonyms or themes, "
+                    "so search a name or a word the book itself uses",
+                    file=sys.stderr,
+                )
             for term in result.terms:
                 print(f"{term.term}\t{term.lines}")
             if result.total_chapters > CHAPTER_DETAIL_LIMIT:
