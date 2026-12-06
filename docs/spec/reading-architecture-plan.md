@@ -83,7 +83,7 @@
 - 单次命令的 `--max-chapter` / `--max-line` 只能比已存进度更严，超出时报错。要读得更远，只能 `progress set`。
 - 重新 `index` 后源文件哈希变了，已存进度失效，读取命令报错直到重新设置。
 - 构建命令（`index`、`analyze`、连边）处理全书，不看阅读进度；只构建一部分时用章节范围参数。它们只打印计数，不打印笔记内容。
-- **局限**：CLI 模式下 agent 仍然能直接读源文件，这一点只能靠 `SKILL.md` 约束。硬隔离需要把语料放在 agent 工作目录之外并只暴露工具，见「未决」里的 MCP。
+- **局限**：CLI 模式下 agent 仍然能直接读源文件。本仓库里 Claude Code 靠 PreToolUse hook（`.claude/hooks/guard_source.py`）拦下直接读 `corpus/` 和 `sqlite3` 查库；其他场合只有用户手动触发 readfellow skill 时才有 `SKILL.md` 约束，skill 设为仅手动触发，因为使用率低（2026-12-06）。消融实验里没有 skill 时，5 次读书跑有 3 次绕开 CLI。硬隔离需要把语料放在 agent 工作目录之外并只暴露工具，见「未决」里的 MCP。
 
 ### 读取命令
 
