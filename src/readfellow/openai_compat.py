@@ -3,12 +3,13 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from threading import Lock
-from typing import Any
-
-from openai import OpenAI, RateLimitError
+from typing import TYPE_CHECKING, Any
 
 from .config import API_KEY_ENV, read_secret
 from .models import DerivationSettings
+
+if TYPE_CHECKING:
+    from openai import OpenAI
 
 
 class OpenAICompatError(RuntimeError):
@@ -37,6 +38,8 @@ class OpenAICompatGenerator:
             api_key = read_secret(api_key_env) if api_key_env is not None else "local"
             if not api_key:
                 raise OpenAICompatError(f"set {api_key_env} in the environment or .env")
+            from openai import OpenAI
+
             client = OpenAI(
                 base_url=base_url, api_key=api_key, timeout=600, max_retries=0
             )
@@ -51,6 +54,8 @@ class OpenAICompatGenerator:
         self.response_format = response_format
 
     def generate_json(self, prompt: str, schema: dict[str, Any]) -> str:
+        from openai import RateLimitError
+
         settings = self.settings
         if self.response_format == "json_object":
             response_format = {"type": "json_object"}
