@@ -46,6 +46,7 @@ from .models import (
     NoteConfig,
     NotesChapter,
     NotesResult,
+    PlanRead,
     ProgressFilter,
     ReaderState,
     ReadLine,
@@ -63,6 +64,7 @@ from .progress import AmbiguousChapter, build_progress_filter, line_limit_for_ch
 RRF_K = 60
 FAN_OUT_MULTIPLIER = 10
 READ_CHAR_LIMIT = 12000
+PLAN_CHAR_LIMIT = 32000
 TIMELINE_LIMIT = 40
 ChannelMode = Literal["vector", "fts"]
 
@@ -485,7 +487,7 @@ def read_passage(
                 if number < first:
                     continue
                 row = ReadLine(number=number, text=text)
-                size = len(row.numbered()) + 1
+                size = row.output_chars()
                 if size > remaining:
                     room = remaining - (size - len(text))
                     if room >= 0:
@@ -681,6 +683,39 @@ def timeline(
         )
 
 
+@dataclass
+class _PlanCandidate:
+    count: int
+    chars: int
+    parts: list[PlanRead]
+
+
+def _reading_plan(candidates: list[_PlanCandidate]) -> list[PlanRead]:
+    remaining = PLAN_CHAR_LIMIT
+    selected = []
+    for chapter in sorted(
+        candidates, key=lambda c: (-c.count, c.parts[0].first_ordinal)
+    ):
+        if chapter.chars <= remaining:
+            selected.extend(chapter.parts)
+            remaining -= chapter.chars
+
+    plan: list[PlanRead] = []
+    for part in sorted(selected, key=lambda p: p.line_start):
+        if (
+            plan
+            and plan[-1].line_end + 1 == part.line_start
+            and plan[-1].chars + part.chars <= READ_CHAR_LIMIT
+        ):
+            previous = plan[-1]
+            previous.line_end = part.line_end
+            previous.last_ordinal = part.last_ordinal
+            previous.chars += part.chars
+        else:
+            plan.append(part)
+    return plan
+
+
 def find_text(
     config: ReadFellowConfig,
     query: str,
@@ -702,6 +737,7 @@ def find_text(
             terms.extend(sorted(names - {query}))
         term_counts = dict.fromkeys(terms, 0)
         counts = []
+        candidates = []
         hits = []
         cap = book.chapter_line_limit()
         notes = book.store.notes(
@@ -709,7 +745,25 @@ def find_text(
         )
         for chapter, texts in _visible_chapters(book, cap, chapters):
             count = 0
+            chapter_chars = 0
+            parts: list[PlanRead] = []
             for number, text in enumerate(texts, chapter.line_start):
+                if chapters is None:
+                    size = ReadLine(number=number, text=text).output_chars()
+                    chapter_chars += size
+                    if not parts or parts[-1].chars + size > READ_CHAR_LIMIT:
+                        parts.append(
+                            PlanRead(
+                                line_start=number,
+                                line_end=number,
+                                first_ordinal=chapter.ordinal,
+                                last_ordinal=chapter.ordinal,
+                                chars=size,
+                            )
+                        )
+                    else:
+                        parts[-1].line_end = number
+                        parts[-1].chars += size
                 earliest = None
                 for term in terms:
                     offset = text.find(term)
@@ -733,6 +787,8 @@ def find_text(
                         )
                     )
             if count:
+                if parts:
+                    candidates.append(_PlanCandidate(count, chapter_chars, parts))
                 note = (
                     notes.get(chapter.content_hash)
                     if cap is None or chapter.line_end <= cap
@@ -752,6 +808,7 @@ def find_text(
             total_chapters=len(counts),
             chapters=counts,
             hits=hits,
+            plan=_reading_plan(candidates),
             terms=[TermCount(term=t, lines=n) for t, n in term_counts.items()]
             if expand_aliases
             else [],

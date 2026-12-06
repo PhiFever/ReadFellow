@@ -278,6 +278,9 @@ class ReadLine(ReadFellowModel):
     def numbered(self) -> str:
         return f"{self.number:6}\t{self.text}"
 
+    def output_chars(self) -> int:
+        return len(self.numbered()) + 1
+
 
 class ReadResult(ReadFellowModel):
     progress: str
@@ -306,12 +309,21 @@ class TermCount(ReadFellowModel, frozen=True):
     lines: int
 
 
+class PlanRead(ReadFellowModel):
+    line_start: int
+    line_end: int
+    first_ordinal: int
+    last_ordinal: int
+    chars: int
+
+
 class FindResult(ReadFellowModel):
     progress: str
     total_lines: int
     total_chapters: int
     chapters: list[ChapterHits]
     hits: list[LineHit]
+    plan: list[PlanRead] = Field(default_factory=list)
     terms: list[TermCount] = Field(default_factory=list)
 
 

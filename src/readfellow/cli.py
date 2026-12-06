@@ -446,19 +446,38 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
                     print(
                         f"{chapter.ordinal}\t{chapter.title}\t{chapter.count}{suffix}"
                     )
-            for hit in result.hits:
+            shown_hits = result.hits
+            if result.plan:
+                shown_hits = []
+                ordinals = {
+                    ordinal
+                    for part in result.plan
+                    for ordinal in range(part.first_ordinal, part.last_ordinal + 1)
+                }
+                print(
+                    f"reading plan: the {len(ordinals)} chapters with the most matching lines "
+                    f"that fit in {app.PLAN_CHAR_LIMIT} characters, in book order"
+                )
+                for part in result.plan:
+                    label = (
+                        f"chapter {part.first_ordinal}"
+                        if part.first_ordinal == part.last_ordinal
+                        else f"chapters {part.first_ordinal}-{part.last_ordinal}"
+                    )
+                    print(
+                        f"read --lines {part.line_start}-{part.line_end}\t{label}\t{part.chars} characters"
+                    )
+            for hit in shown_hits:
                 print(f"{hit.number}\t{hit.ordinal}\t{hit.title}\t{hit.snippet}")
-            omitted = result.total_lines - len(result.hits)
+            omitted = result.total_lines - len(shown_hits)
             if omitted:
                 first = (
-                    result.hits[-1].ordinal
-                    if result.hits
-                    else result.chapters[0].ordinal
+                    shown_hits[-1].ordinal if shown_hits else result.chapters[0].ordinal
                 )
                 last = result.chapters[-1].ordinal
+                hint = "to list them" if result.plan else "or a larger --limit"
                 print(
-                    f"{omitted} matching lines not shown; use --chapters {first}-{last} "
-                    "or a larger --limit",
+                    f"{omitted} matching lines not shown; use --chapters {first}-{last} {hint}",
                     file=sys.stderr,
                 )
     if args.command in ("read", "notes") and result.truncated:

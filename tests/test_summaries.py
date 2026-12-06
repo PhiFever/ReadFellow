@@ -94,7 +94,7 @@ def test_find_chapter_rows_include_summary(summaries, capsys):
     config, _, _, _ = summaries
     app.analyze(config, "books")
     assert run("find", "尤基", "--limit", "0") == 0
-    assert capsys.readouterr().out.splitlines()[1:] == [
+    assert capsys.readouterr().out.splitlines()[1:3] == [
         "1\t第一章 开始\t1\t修理机器。",
         "2\t第二章 之后\t1\t修理机器。",
     ]

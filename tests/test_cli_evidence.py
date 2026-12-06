@@ -147,14 +147,60 @@ def test_compact_find_keeps_all_counts_and_reports_omitted_lines(
     monkeypatch.setattr("readfellow.cli.CHAPTER_DETAIL_LIMIT", 1)
     assert indexed_cli("progress", "set", "--all") == 0
     capsys.readouterr()
-    assert indexed_cli("find", "尤基", "--limit", "0") == 0
+    assert indexed_cli("find", "尤基") == 0
     output = capsys.readouterr()
-    assert output.out.splitlines() == ["2 matching lines in 2 chapters", "1:1 2:1"]
+    assert output.out.splitlines() == [
+        "2 matching lines in 2 chapters",
+        "1:1 2:1",
+        "reading plan: the 2 chapters with the most matching lines that fit in 32000 characters, in book order",
+        "read --lines 1-4\tchapters 1-2\t60 characters",
+    ]
     assert "ordinal:count" in output.err
-    assert (
-        "2 matching lines not shown; use --chapters 1-2 or a larger --limit"
-        in output.err
-    )
+    assert "2 matching lines not shown; use --chapters 1-2 to list them" in output.err
+
+
+def test_find_skips_large_chapter_and_plans_visible_part_of_next(
+    indexed_cli, capsys, monkeypatch
+):
+    monkeypatch.setattr(app, "PLAN_CHAR_LIMIT", 14)
+    assert indexed_cli("progress", "set", "--line", "3") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "章", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["plan"] == [
+        {
+            "line_start": 3,
+            "line_end": 3,
+            "first_ordinal": 2,
+            "last_ordinal": 2,
+            "chars": 14,
+        }
+    ]
+    assert [hit["number"] for hit in result["hits"]] == [1, 3]
+
+
+def test_find_splits_chapter_at_read_limit(indexed_cli, capsys, monkeypatch):
+    monkeypatch.setattr(app, "READ_CHAR_LIMIT", 16)
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "开始") == 0
+    output = capsys.readouterr().out
+    assert output.splitlines()[-2:] == [
+        "read --lines 1-1\tchapter 1\t14 characters",
+        "read --lines 2-2\tchapter 1\t16 characters",
+    ]
+    assert "the 1 chapters" in output
+
+
+def test_find_chapter_range_prints_examples(indexed_cli, capsys):
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "尤基", "--chapters", "1") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "1 matching lines in 1 chapters",
+        "1\t第一章 开始\t1",
+        "2\t1\t第一章 开始\t尤基修好了机器。",
+    ]
 
 
 def test_compact_toc_preserves_partial_chapter(indexed_cli, capsys, monkeypatch):
