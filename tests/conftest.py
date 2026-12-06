@@ -1,4 +1,5 @@
 import json
+import socket
 from types import SimpleNamespace
 from typing import ClassVar
 
@@ -6,6 +7,15 @@ import pytest
 
 from readfellow import app, cli
 from readfellow.config import PathConfig, ReadFellowConfig
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    def block_connect(self, address):
+        raise RuntimeError(f"测试必须离线：禁止连接 {address!r}")
+
+    monkeypatch.setattr(socket.socket, "connect", block_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", block_connect)
 
 
 @pytest.fixture

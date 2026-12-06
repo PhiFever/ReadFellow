@@ -34,13 +34,14 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.ruff.lint]
-extend-select = ["TID251"]
+extend-select = ["TID251", "T20"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 openai = { msg = "openai 只在 openai_compat.py 里 import，其余模块经生成接口访问" }
 sqlite3 = { msg = "sqlite3 只在 library.py 里 import" }
 
 [tool.ruff.lint.per-file-ignores]
+"src/readfellow/cli.py" = ["T20"]
 "src/readfellow/openai_compat.py" = ["TID251"]
 "src/readfellow/library.py" = ["TID251"]
 "tests/test_openai_compat.py" = ["TID251"]
