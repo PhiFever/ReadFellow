@@ -65,6 +65,7 @@ RRF_K = 60
 FAN_OUT_MULTIPLIER = 10
 READ_CHAR_LIMIT = 12000
 PLAN_CHAR_LIMIT = 32000
+PLAN_MIN_HITS = 5
 TIMELINE_LIMIT = 40
 ChannelMode = Literal["vector", "fts"]
 
@@ -808,7 +809,9 @@ def find_text(
             total_chapters=len(counts),
             chapters=counts,
             hits=hits,
-            plan=_reading_plan(candidates),
+            plan=_reading_plan(candidates)
+            if any(c.count >= PLAN_MIN_HITS for c in candidates)
+            else [],
             terms=[TermCount(term=t, lines=n) for t, n in term_counts.items()]
             if expand_aliases
             else [],

@@ -446,9 +446,8 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
                     print(
                         f"{chapter.ordinal}\t{chapter.title}\t{chapter.count}{suffix}"
                     )
-            shown_hits = result.hits
+            shown_hits = result.hits if args.chapters is not None else []
             if result.plan:
-                shown_hits = []
                 ordinals = {
                     ordinal
                     for part in result.plan
@@ -471,13 +470,23 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
                 print(f"{hit.number}\t{hit.ordinal}\t{hit.title}\t{hit.snippet}")
             omitted = result.total_lines - len(shown_hits)
             if omitted:
-                first = (
-                    shown_hits[-1].ordinal if shown_hits else result.chapters[0].ordinal
-                )
-                last = result.chapters[-1].ordinal
-                hint = "to list them" if result.plan else "or a larger --limit"
+                if result.plan:
+                    hint = "read the plan above in order before searching other terms"
+                else:
+                    first = (
+                        shown_hits[-1].ordinal
+                        if shown_hits
+                        else result.chapters[0].ordinal
+                    )
+                    last = result.chapters[-1].ordinal
+                    action = (
+                        "to list them"
+                        if args.chapters is None
+                        else "or a larger --limit"
+                    )
+                    hint = f"use --chapters {first}-{last} {action}"
                 print(
-                    f"{omitted} matching lines not shown; use --chapters {first}-{last} {hint}",
+                    f"{omitted} matching lines not shown; {hint}",
                     file=sys.stderr,
                 )
     if args.command in ("read", "notes") and result.truncated:

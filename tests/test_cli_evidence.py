@@ -141,9 +141,23 @@ def test_find_no_matches_suggests_searching_book_words(indexed_cli, capsys):
     )
 
 
+def test_find_sparse_matches_prints_only_chapter_counts(indexed_cli, capsys):
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("find", "尤基") == 0
+    output = capsys.readouterr()
+    assert output.out.splitlines() == [
+        "2 matching lines in 2 chapters",
+        "1\t第一章 开始\t1",
+        "2\t第二章 之后\t1",
+    ]
+    assert "2 matching lines not shown; use --chapters 1-2 to list them" in output.err
+
+
 def test_compact_find_keeps_all_counts_and_reports_omitted_lines(
     indexed_cli, capsys, monkeypatch
 ):
+    monkeypatch.setattr(app, "PLAN_MIN_HITS", 1)
     monkeypatch.setattr("readfellow.cli.CHAPTER_DETAIL_LIMIT", 1)
     assert indexed_cli("progress", "set", "--all") == 0
     capsys.readouterr()
@@ -156,12 +170,16 @@ def test_compact_find_keeps_all_counts_and_reports_omitted_lines(
         "read --lines 1-4\tchapters 1-2\t60 characters",
     ]
     assert "ordinal:count" in output.err
-    assert "2 matching lines not shown; use --chapters 1-2 to list them" in output.err
+    assert (
+        "2 matching lines not shown; read the plan above in order before searching other terms"
+        in output.err
+    )
 
 
 def test_find_skips_large_chapter_and_plans_visible_part_of_next(
     indexed_cli, capsys, monkeypatch
 ):
+    monkeypatch.setattr(app, "PLAN_MIN_HITS", 1)
     monkeypatch.setattr(app, "PLAN_CHAR_LIMIT", 14)
     assert indexed_cli("progress", "set", "--line", "3") == 0
     capsys.readouterr()
@@ -180,6 +198,7 @@ def test_find_skips_large_chapter_and_plans_visible_part_of_next(
 
 
 def test_find_splits_chapter_at_read_limit(indexed_cli, capsys, monkeypatch):
+    monkeypatch.setattr(app, "PLAN_MIN_HITS", 1)
     monkeypatch.setattr(app, "READ_CHAR_LIMIT", 16)
     assert indexed_cli("progress", "set", "--all") == 0
     capsys.readouterr()
