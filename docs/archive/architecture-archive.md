@@ -472,7 +472,7 @@ CLI 应只负责解析参数、调用这些模块并格式化输出。
 
 ## 2026-07-27 图谱通道降级为标注
 
-`hybrid` 从 vector / FTS / graph 三路 RRF 融合改为**两路打分 + 图谱标注**。详细论证与实测见 `docs/graph-channel-demotion.md`。
+`hybrid` 从 vector / FTS / graph 三路 RRF 融合改为**两路打分 + 图谱标注**。详细论证与实测见 `docs/archive/graph-channel-demotion.md`。
 
 **为什么**：`graph._matches_entity` 按 `needle in value` 匹配，要求查询串是实体名的子串，而 `hybrid` 把用户原始问句整个喂了进去——`graph-query "基因税"` 命中，`"基因税是什么"` 返回空。三路融合在真实提问上长期只有两路在跑。
 
@@ -493,7 +493,7 @@ CLI 应只负责解析参数、调用这些模块并格式化输出。
 
 ## 2026-07-27 `status` 子命令与派生物原子发布
 
-起因是 `graph-index` 跑完之后没有任何办法验证结果，顺带引出「是否值得引入 sqlite」。选型结论与实测见 `docs/storage-engine-decision.md`（结论：不引入，也不把图谱搬进 zvec）。本条只记代码变更。
+起因是 `graph-index` 跑完之后没有任何办法验证结果，顺带引出「是否值得引入 sqlite」。选型结论与实测见 `docs/archive/storage-engine-decision.md`（结论：不引入，也不把图谱搬进 zvec）。本条只记代码变更。
 
 **做了什么**：
 
@@ -555,7 +555,7 @@ CLI 应只负责解析参数、调用这些模块并格式化输出。
 **已被这条污染的结论**：
 
 - 本文档「图谱索引成本说明」的线性断言与外推公式（已在该节就地修正）。
-- `docs/storage-engine-decision.md` 的「写盘只占全量 run 总耗时 1.8%」。该表末行其实已经写了「累计落盘随 chunk 数二次增长」，且时间换算做了均值修正，**对 JSON 落盘是对的**；但它测的是 `model_dump + json.dumps + write_text = 0.103s`，而迁进 MySQL 后 `save()` 多了 sha256 指纹、行级 diff 和 SQL 往返，成本结构已换，那次迁移没有重测这个比例。同一份 300-chunk 图谱（252 实体 / 3000 关系）上对比：
+- `docs/archive/storage-engine-decision.md` 的「写盘只占全量 run 总耗时 1.8%」。该表末行其实已经写了「累计落盘随 chunk 数二次增长」，且时间换算做了均值修正，**对 JSON 落盘是对的**；但它测的是 `model_dump + json.dumps + write_text = 0.103s`，而迁进 MySQL 后 `save()` 多了 sha256 指纹、行级 diff 和 SQL 往返，成本结构已换，那次迁移没有重测这个比例。同一份 300-chunk 图谱（252 实体 / 3000 关系）上对比：
 
   | 落盘方式 | 单次耗时 |
   | --- | ---: |
@@ -582,7 +582,7 @@ CLI 应只负责解析参数、调用这些模块并格式化输出。
 两个旁证说明这是漏掉而非有意：
 
 - `tests/test_cli_evidence.py:139` 的注释写着「chunk metadata 从未匹配过源文件，**其他每个命令都会拒绝在此运行**」——可同一个测试里 `fts` 和 `fetch` 都 exit 0 并返回了内容。注释描述的是设计意图，不是代码行为。
-- `docs/spec/narrative-index-plan.md` 里手工核对过「删的只是尾部，前面行号没变，抽样 12 个 chunk 一致」。风险被识别到了，但它停在人工核对，没变成机制。
+- `docs/archive/narrative-index-plan.md` 里手工核对过「删的只是尾部，前面行号没变，抽样 12 个 chunk 一致」。风险被识别到了，但它停在人工核对，没变成机制。
 
 注意这与「防剧透控制容易被新入口绕过」是**不同**的失效模式，那条的推荐方案解决不了它（已在该节交叉标注）。
 
@@ -613,7 +613,7 @@ latest('graph'):  679.6 ms  -> 252 实体 / 3000 关系 / 4060 锚点
 
 ### 问题 5 · 持久化层结构上假设单写者，而规格第 4 步计划并行
 
-`docs/spec/narrative-index-plan.md` 第 4 步是「`analyze` v2，**并行运行**」。两个 worker 按标准方式切分（单元不重叠、各有独立验收）实测：
+`docs/archive/narrative-index-plan.md` 第 4 步是「`analyze` v2，**并行运行**」。两个 worker 按标准方式切分（单元不重叠、各有独立验收）实测：
 
 ```
 graph:     A run_id=1, B run_id=1
@@ -650,7 +650,7 @@ analysis:  B 不报错，4 章全写进去了
 
 ### 统一做的时候，建议的入手顺序
 
-1. **`search`/`fts`/`fetch`/`hybrid` 统一走 `_load_indexed_source`**（问题 2 的止血）。最小改动，直接堵住剧透泄漏。代价是源文件动过就拒绝服务，这正是不变量 1 要求的 fail closed。`docs/spec/narrative-index-plan.md` 已有的「按当前源文件 `index --rebuild`」待办可一并了结。
+1. **`search`/`fts`/`fetch`/`hybrid` 统一走 `_load_indexed_source`**（问题 2 的止血）。最小改动，直接堵住剧透泄漏。代价是源文件动过就拒绝服务，这正是不变量 1 要求的 fail closed。`docs/archive/narrative-index-plan.md` 已有的「按当前源文件 `index --rebuild`」待办可一并了结。
 2. **把 `retries` / `num_ctx` 移出失效指纹**（问题 3）。几行改动，省掉一次误触发的全量重建。注意 `DerivationSettings` 是落盘字段，拆分方式要保证旧 run 读回时不被判 stale。
 3. **`finalize_graph` 从 `merge_extraction` 里拿出来，`save` 改成周期性**（问题 1 的降常数）。不动数据模型就能降一个量级；彻底修需要改 append-only，那是另一个量级的工程，且与问题 5 的并行化前提是同一件事——**建议一起设计**。
 4. **问题 4、6 跟着上面走**：问题 4 的 `read_source` 白读在第 1 条动检索路径时顺手修；问题 6 的补法是给测试加规模与并发两个维度，而不是加用例数量。

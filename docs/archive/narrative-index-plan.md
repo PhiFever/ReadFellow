@@ -285,7 +285,7 @@
 - **进度过滤召回补偿**：已核实过滤是精确的。
 - **查询改写、HyDE、multi-query**：同样由 Q2 排除。
 - **全自动出题**。
-- **重型 GraphRAG**：沿用 `docs/architecture-archive.md` 的结论。
+- **重型 GraphRAG**：沿用 `docs/archive/architecture-archive.md` 的结论。
 - **人工合并免引文**：见 Q13。
 - **随手抽几章量梗概错误率**：几章样本给不出可信的比例。已发现的错误类型直接进第 4 步的人工核对清单。
 

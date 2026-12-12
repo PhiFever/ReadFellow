@@ -1,6 +1,6 @@
 # AGENTS.md
 
-ReadFellow 把长篇中文小说切块，每本书存成一个 SQLite 库（`library/<collection>.db`），让 agent 在读者的阅读进度内检索和阅读**原文**，并给出 `source_path:line` 出处。
+ReadFellow 为 Claude Code 和 Codex 提供长篇小说的阅读材料。每本书存成一个 SQLite 库（`library/<collection>.db`）。讨论人物和剧情时，在读者进度内核对**原文**，给出 `source_path:line` 出处。当前工作见[阅读实验方案](docs/spec/reading-experiment.md)。
 
 ## 检查
 

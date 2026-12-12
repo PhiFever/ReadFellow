@@ -1,7 +1,7 @@
 # MySQL 中间产物存储规格
 
 日期：2026-09-08
-状态：已实施并完成本机迁移。本文保留需求与决策；实际表结构及命令见 [MySQL 存储与查询](../mysql-storage.md)。
+状态：已实施并完成本机迁移。本文保留需求与决策；实际表结构及命令见 `git show 7c622fa^:docs/mysql-storage.md`。
 
 ## 问题陈述
 
@@ -121,7 +121,7 @@ zvec 继续承担向量检索和中文全文检索。源文档仍是事实依据
 
 - 实现采用 SQLAlchemy Core + PyMySQL；本机验证服务为 MySQL 9.7.2。`db-init` 创建缺失表，不承担已有表的结构升级。生产打包与后续迁移工具仍不在本次范围。
 - 本次需求触发了既有存储决策中“按图谱结构做联表/聚合查询”的重开条件。此前关于写盘耗时和中文 FTS 的结论仍保留，不能用本次选择推翻它们。
-- 相关约束见 [存储引擎决策](../storage-engine-decision.md)、[模块深化规格](module-deepening-plan.md)、[派生管线加固规格](derivation-hardening-plan.md) 和 [图谱通道降级说明](../graph-channel-demotion.md)。
+- 相关约束见 [存储引擎决策](storage-engine-decision.md)、[模块深化规格](module-deepening-plan.md)、[派生管线加固规格](derivation-hardening-plan.md) 和 [图谱通道降级说明](graph-channel-demotion.md)。
 - SQLAlchemy 事务参考：[Session 事务管理](https://docs.sqlalchemy.org/en/20/orm/session_transaction.html)。
 
 ### 2026-09-08 实施验收

@@ -1,6 +1,10 @@
 # ReadFellow
 
-ReadFellow 是一个本地优先的 CLI 工作流：把长文档（主要是中文小说）切块、用 Ollama 生成 embedding、存进每本书独立的 SQLite 库，让 agent 能按语义 / 全文检索出**原文段落**，并带着精确出处（`source_path:line_start-line_end`）与用户讨论。
+ReadFellow 让你在 Claude Code 或 Codex 里讨论读过的长篇中文小说。你可以问某段剧情的高光在哪里，也可以说说对人物的印象，让模型翻回原文，找出支持或挑战这种读法的细节。连载作品可以讨论到你读完的最新一章。
+
+你在客户端用订阅模型对话。ReadFellow 目前提供本地 CLI，每本书存成一个 SQLite 库。模型可以查目录、读连续章节、搜索原文、查看笔记，并用 `source_path:line_start-line_end` 标出依据。建索引和生成笔记用的模型单独配置。
+
+[阅读实验方案](docs/spec/reading-experiment.md)说明如何检验模型能否用事先准备的材料回答新问题。
 
 三条贯穿全流程的不变量：
 
@@ -138,7 +142,12 @@ uv run readfellow status --collection sample
 
 `toc [--chapters A-B]` 给出目录序号、卷章、标题、行范围和可读字数。超过 150 章时只列序号和标题，未读完的章节仍标为 `(unfinished)`。用 `read --chapters A-B` 按目录序号翻阅，或用 `read --lines A-B` 按源文件行号读取。两个范围都接受单个数字。`read` 每次最多输出 12000 个字符。按提示用 `--lines` 续读；上一页末行若只显示了一部分，下一页会从该行开头读起。
 
-`find 词 [--chapters A-B] [--limit N]` 在章节原文中查找区分大小写的精确子串，汇总可读范围里的命中行数和每章计数，默认展示前 50 条。还有命中行时会提示剩余行数，可按章缩小范围或调大 `--limit`。命中超过 150 章时，章节列表按「目录序号:命中数」每行列 20 章。用 `--chapters A-B` 选取最多 150 章可看详情。详细格式下，整章可读且摘要通过防剧透检查时，`find` 在每章计数后附上摘要，`toc` 同时列出摘要和标签。三个命令都支持 `--json`。加上 `find --aliases` 会同时查找进度内已确认的别名，列出各称呼的命中行数。同一行可以命中多个称呼，总数只计一次。
+`find 词 [--chapters A-B] [--limit N]` 在章节原文中查找区分大小写的精确子串，汇总可读范围里的命中行数和每章计数。文本输出分两种情况。
+
+- 省略 `--chapters` 时不展示示例行。如果至少有一章命中 5 行，就按命中行数从多到少挑选能放进 32,000 字符的章节，按书中顺序列出阅读命令。
+- 指定 `--chapters` 时展示命中示例，默认最多 50 行，可用 `--limit` 调整。
+
+命中超过 150 章时，章节列表按「目录序号:命中数」每行列 20 章。用 `--chapters A-B` 选取最多 150 章可看详情。详细格式下，整章可读且摘要通过防剧透检查时，`find` 在每章计数后附上摘要，`toc` 同时列出摘要和标签。三个命令都支持 `--json`。加上 `find --aliases` 会同时查找进度内已确认的别名，列出各称呼的命中行数。同一行可以命中多个称呼，总数只计一次。
 
 `uv run readfellow notes --collection sample --chapters 2-5` 按目录序号查看关键时刻和别名关系。每条附原文、源路径和行号。只列整章已读的章节，没有可见条目时显示 `no notes`。支持 `--json`，超过 12000 字符时会提示缩小范围。
 
@@ -148,7 +157,7 @@ uv run readfellow status --collection sample
 
 ### 逐章生成摘要和笔记
 
-`uv run readfellow analyze --collection sample [--chapters A-B]` 将所选章节的全文发送到配置的 OpenAI 兼容端点。默认模型为 DeepSeek-V4-Flash，密钥取自环境变量或项目 `.env` 中的 `LLM_API_KEY`。省略范围时处理全书，生成范围独立于阅读进度。先生成摘要，再逐章生成关键时刻和别名关系。两轮独立缓存，每章成功后立即保存。已有的 6a 摘要可以直接复用。最后从所有已有 moments 笔记的章节中找出别名候选，逐条判定。即使指定了 `--chapters`，这一步也覆盖所有有笔记的章节。命令汇报三轮结果，links 一行列出候选、缓存命中、新判定、失败和确认的数量。任一轮失败都会列出类型、章节序号和原因，退出码为 1。
+`uv run readfellow analyze --collection sample [--chapters A-B]` 将所选章节的全文发送到配置的 OpenAI 兼容端点。默认模型为 DeepSeek-V4-Flash，密钥取自环境变量或项目 `.env` 中的 `LLM_API_KEY`。省略范围时处理全书，生成范围独立于阅读进度。先生成摘要，再逐章生成关键时刻和别名关系。两轮独立缓存，每章成功后立即保存。最后从所有已有 moments 笔记的章节中找出别名候选，逐条判定。即使指定了 `--chapters`，这一步也覆盖所有有笔记的章节。命令汇报三轮结果，links 一行列出候选、缓存命中、新判定、失败和确认的数量。任一轮失败都会列出类型、章节序号和原因，退出码为 1。
 
 使用本地 llama.cpp 时，在 `config.yaml` 的 `openai` 下把 `base_url` 设为 `http://127.0.0.1:8080/v1`，用 `generation_model` 指定服务加载的模型，设置 `api_key_env: null` 和 `reasoning_effort: none`，删去 `requests_per_minute`，再把 `analysis.concurrency` 设为 `1`。换模型后运行 `analyze` 会启用新的生成配置；要查看原有笔记，换回原配置再运行一次 `analyze`。
 
@@ -186,4 +195,4 @@ uv run pytest tests/test_analysis.py -q         # 单文件 / 单用例
 uvx ruff format . && uvx ruff check .           # 格式化与 lint，两者当前均 clean
 ```
 
-架构与设计文档见 [`CLAUDE.md`](CLAUDE.md)、[`AGENTS.md`](AGENTS.md) 和 [`docs/`](docs/)。
+开发检查见 [AGENTS.md](AGENTS.md)。[归档目录](docs/archive/)保留历次设计、评测记录和旧版操作手册。

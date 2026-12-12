@@ -2,7 +2,7 @@
 
 日期：2026-07-27
 状态：**三项改动已实施并通过验收**（实测结果见文末「验收」）
-触发：`graph-index` / `analyze` 全量跑不完（见 `docs/mvp-runbook.md`）
+触发：`graph-index` / `analyze` 全量跑不完（见 `docs/archive/mvp-runbook.md`）
 
 本文是 2026-07-27 对「派生管线抛异常终止」的排查结论与执行计划。所有数字来自本机实测（Ollama 0.32.4 + `qwen3:8b`，语料 `corpus/samples/赛博英雄传.txt`），不是估算。
 
@@ -87,7 +87,7 @@ if slices.Contains(modelCaps, model.CapabilityThinking) {
 - **丢弃必须计数并落盘上报**，不能静默；否则「模型没抽到」与「引用被拒」无法区分。
 - **不放宽代词替换类失败。**
 - **不改 prompt。** analysis 的 prompt 已经写了「不要改写、不要拼接、不要加省略号」仍然无效，提示层收益低；且改 prompt 要 bump `*_PROMPT_VERSION`。
-- **「放宽 chunk 归属」不用做——已经实现了。** `analysis._resolve_evidence`（`analysis.py:398-409`）在 claimed chunk 匹配不上时已会遍历本章所有 chunk。`docs/mvp-runbook.md` 旧版把它列为待办，那是误判。
+- **「放宽 chunk 归属」不用做——已经实现了。** `analysis._resolve_evidence`（`analysis.py:398-409`）在 claimed chunk 匹配不上时已会遍历本章所有 chunk。`docs/archive/mvp-runbook.md` 旧版把它列为待办，那是误判。
 
 ## 三项改动
 
@@ -180,4 +180,4 @@ uv run readfellow analyze     --collection smoke     # 期望：跑完，0 次 a
 - **不让 `think` 可配。** 没有需要打开思考模式的场景，加配置项是投机的灵活性。
 - **不动 `_resolve_evidence` 的跨 chunk 回退逻辑**，它已经工作正常。
 - **不处理代词替换类失败。** 放宽会伪造出处；这部分条目按设计就该被丢弃。
-- **不做索引的原子发布。** 已知薄弱点，与本次阻塞无关（见 `docs/architecture-archive.md`）。
+- **不做索引的原子发布。** 已知薄弱点，与本次阻塞无关（见 `docs/archive/architecture-archive.md`）。

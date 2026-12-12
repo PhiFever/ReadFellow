@@ -1,6 +1,6 @@
 # 存储引擎:为什么现在不换 sqlite 或 chromadb
 
-> **2026-11-16**:「不引入 sqlite」的结论已被 `spec/reading-architecture-plan.md` 推翻,新证据见 `decisions.md`「2026-11-16 推翻的条目」。chromadb 的评估仍然有效。代码在那份计划第 2、3 步落地之前仍是本文描述的样子。
+> **2026-11-16**:「不引入 sqlite」的结论已被 `reading-architecture-plan.md` 推翻,新证据见 `decisions.md`「2026-11-16 推翻的条目」。chromadb 的评估仍然有效。代码在那份计划第 2、3 步落地之前仍是本文描述的样子。
 
 2026-07-27 的讨论存档。起因是 `graph-index` 跑完之后没有任何办法验证结果,顺带问出「是否值得引入 sqlite 获得更好的事务和文件迁移能力」。
 
@@ -13,7 +13,7 @@
 1. **要搬只能搬 zvec,不能上 sqlite。** sqlite 在这里能给的能力 zvec 全给,而且已经在依赖树里。引入 sqlite = 仓库里两个存储引擎。八项探针实测见下。
 2. **写放大不是理由。** 每 chunk 整文件重写累计约 40 GB 看着吓人,换算成时间是 8 小时 run 里的 9 分钟(1.8%)。其余 98% 在等 Ollama。
 
-   > **2026-09-21 注**:这条结论对**当时的 JSON 落盘**仍然成立,但它的两个前提都已变化,**不要直接沿用这个百分比**。(a) 落盘已迁进 MySQL,`artifacts.save()` 多了 sha256 指纹、行级 diff 和 SQL 往返,同一份 300-chunk 图谱上单次 439 ms → 668 ms,且**文档零变化时仍要 650 ms**。(b)「98% 在等 Ollama」正在失效,`analyze` 已切云端。另外本节只量了写盘,进程内的 `merge_extraction` 同样是二次的,两者合计实测规模翻倍耗时 ×3.93。详见 `docs/architecture-archive.md` 的「2026-09-21 架构评审」问题 1。**这条「不重新讨论」只管「要不要为写放大引入 sqlite」(答案仍是不要);不管「派生管线的规模成本」,那条是未决项。**
+   > **2026-09-21 注**:这条结论对**当时的 JSON 落盘**仍然成立,但它的两个前提都已变化,**不要直接沿用这个百分比**。(a) 落盘已迁进 MySQL,`artifacts.save()` 多了 sha256 指纹、行级 diff 和 SQL 往返,同一份 300-chunk 图谱上单次 439 ms → 668 ms,且**文档零变化时仍要 650 ms**。(b)「98% 在等 Ollama」正在失效,`analyze` 已切云端。另外本节只量了写盘,进程内的 `merge_extraction` 同样是二次的,两者合计实测规模翻倍耗时 ×3.93。详见 `docs/archive/architecture-archive.md` 的「2026-09-21 架构评审」问题 1。**这条「不重新讨论」只管「要不要为写放大引入 sqlite」(答案仍是不要);不管「派生管线的规模成本」,那条是未决项。**
 3. **「迁移能力」归错了地方。** 8 小时重建的触发器是 `graph.py` 里的一行 policy(`if graph.schema_version != GRAPH_SCHEMA_VERSION`),不是格式限制。给模型加一个带默认值的可选字段,旧 `graph.json` 直接能载入,根本不需要 bump。而真正必须 bump 的是**语义**改动(prompt 变了 → 抽取结果就该不一样),那个**没有任何存储引擎能迁移**——新字段的值只有 LLM 能给。
 4. **撕裂读用 `os.replace` 解决,不需要引擎。** 三行:临时文件 + 原子 rename。
 5. **chromadb 不是备选,拦路的不是 MCP 而是中文 BM25。** chroma 内置 BM25 的分词器按空白切词,中文整句成一个 token;`$contains` 无序无分,喂不了 rank-based RRF。实测见「chromadb 评估」。
@@ -91,7 +91,7 @@ write_text   0.006s
 
 ### 前提不成立:MCP 从来不是 zvec 的选型理由
 
-`rg -il mcp src/ tests/` 零命中。`docs/architecture-archive.md` 的「zvec MCP 集成」一节当初就否掉了这条路:「zvec 有官方 MCP server,但现阶段它不应该替代 ReadFellow 的核心代码……ReadFellow 核心工作流继续直接调用 Python zvec」。所以「不再需要 MCP」减掉的是一个从未计入的权重,不产生迁移动能。真正的支点是下面几条能力。
+`rg -il mcp src/ tests/` 零命中。`docs/archive/architecture-archive.md` 的「zvec MCP 集成」一节当初就否掉了这条路:「zvec 有官方 MCP server,但现阶段它不应该替代 ReadFellow 的核心代码……ReadFellow 核心工作流继续直接调用 Python zvec」。所以「不再需要 MCP」减掉的是一个从未计入的权重,不产生迁移动能。真正的支点是下面几条能力。
 
 ### 实测:chromadb 1.5.9 没有可用的中文 BM25
 
@@ -114,7 +114,7 @@ scores[item.chunk_id] += 1.0 / (RRF_K + rank)
 
 它要的是一个**有序 top-k**。`$contains` 给不出排名,`fts --top-k` 和 `hybrid` 的 FTS 通道同时塌掉。
 
-**3. 代价会外溢到图谱决策。** `docs/graph-channel-demotion.md` 记录的图谱降级理由正是「缺的是按语料内稀有度加权的选择函数,而 FTS 通道的 BM25 已经免费提供了它」。丢掉 BM25,`hybrid` 退化成单通道向量检索,而当初被否掉的图谱通道也补不回这个位置。
+**3. 代价会外溢到图谱决策。** `docs/archive/graph-channel-demotion.md` 记录的图谱降级理由正是「缺的是按语料内稀有度加权的选择函数,而 FTS 通道的 BM25 已经免费提供了它」。丢掉 BM25,`hybrid` 退化成单通道向量检索,而当初被否掉的图谱通道也补不回这个位置。
 
 **4. 补回来只有一条路,而它已经被否过。** 自己引 jieba 分词 + 自己维护 idf / avg_doc_length 算 BM25 稀疏向量,塞进 chroma 的 sparse embedding 字段(`KnnFactory(key="sparse_embedding")`);chroma 另一个稀疏方案 Splade 要 Chroma Cloud API key,与本地优先直接冲突。archive 记的否决理由同样适用——jieba 是全新依赖,且需要自维护中文停用词表。
 

@@ -1,7 +1,7 @@
 # 全量 MVP 执行 Runbook
 
 日期：2026-07-27
-状态：**历史记录，不要照着执行**。`graph-index` 已删除，存储已换成每本书一个 SQLite 库，`analyze` 改为按章调用 OpenAI 兼容端点，下文的步骤、产物路径和耗时都是 2026-07-27 的旧系统。现在的命令看 `README.md`，`analyze` 的用时和费用看 `docs/spec/reading-architecture-plan.md` 第 6 步的「生成结果」和第 9 步。
+状态：**历史记录，不要照着执行**。`graph-index` 已删除，存储已换成每本书一个 SQLite 库，`analyze` 改为按章调用 OpenAI 兼容端点，下文的步骤、产物路径和耗时都是 2026-07-27 的旧系统。现在的命令看 `README.md`，`analyze` 的用时和费用看 `docs/archive/reading-architecture-plan.md` 第 6 步的「生成结果」和第 9 步。
 
 以下为原文。当时的状态：四条链路都可全量跑（派生管线的阻塞已按 `docs/archive/derivation-hardening-plan.md` 修复并在 20 chunk 上验收）。
 
@@ -54,7 +54,7 @@ chunks         2,307
 
 关闭思考模式后每次生成省约 20% token（`eval_count` 1182–1211 → 841–1012），上面两行是修复前的口径，实际应更快。
 
-`index` 比 `docs/architecture-archive.md` 的旧估算表快得多——那张表把 embedding 和生成混在一起估了。**embedding 不是瓶颈，生成才是。**
+`index` 比 `docs/archive/architecture-archive.md` 的旧估算表快得多——那张表把 embedding 和生成混在一起估了。**embedding 不是瓶颈，生成才是。**
 
 ### 已有产物的状态
 

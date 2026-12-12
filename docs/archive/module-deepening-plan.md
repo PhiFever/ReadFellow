@@ -9,7 +9,7 @@
 
 以下已有结论，本计划不触碰：
 
-- **重型 GraphRAG** —— `docs/architecture-archive.md` 已定：在评估集证明轻量 hybrid 不够之前不引入。
+- **重型 GraphRAG** —— `docs/archive/architecture-archive.md` 已定：在评估集证明轻量 hybrid 不够之前不引入。
 - **RRF 参数进 config** —— `docs/archive/hybrid-retrieval-mvp.md` 已定：k、权重、召回倍数刻意不进 config。
 - **索引非原子发布** —— archive 已记录为已知弱点。这是正确性缺口，不是深化，不在本计划内。
 - **候选 6（`FusedEvidence` 拆分）** —— 不做。hybrid MVP 刻意选了单一扁平模型以保证其他命令输出逐字节不变。只有当第二个消费者（MCP、reranker）需要跨通道比较分数时才重开。
@@ -305,7 +305,7 @@ chunk 的 provenance 字段集在 4 个模块里手抄了 11 遍（`ZvecChunkFie
 
 # 各阶段完成后要更新的文档
 
-每个阶段落地后，在 `docs/architecture-archive.md` 末尾追加一条与现有格式一致的记录（参照 "2026-07-26 Hybrid Retrieval MVP 记录" 的写法：做了什么、刻意没做什么、下一步）。
+每个阶段落地后，在 `docs/archive/architecture-archive.md` 末尾追加一条与现有格式一致的记录（参照 "2026-07-26 Hybrid Retrieval MVP 记录" 的写法：做了什么、刻意没做什么、下一步）。
 
 `CLAUDE.md` 的「架构」小节在阶段 A 和 C 之后需要同步：
 
