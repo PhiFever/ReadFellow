@@ -4,7 +4,7 @@ ReadFellow 让你在 Claude Code 或 Codex 里讨论读过的长篇中文小说�
 
 你在客户端用订阅模型对话。ReadFellow 目前提供本地 CLI，每本书存成一个 SQLite 库。模型可以查目录、读连续章节、搜索原文、查看笔记，并用 `source_path:line_start-line_end` 标出依据。建索引和生成笔记用的模型单独配置。
 
-[阅读实验方案](docs/spec/reading-experiment.md)说明如何检验模型能否用事先准备的材料回答新问题。
+[阅读实验方案](docs/spec/reading-experiment.md)说明如何检验模型能否用事先准备的材料回答新问题。[首轮结果](docs/research/reading-20261212/README.md)比较了五组材料的答题表现和等待时间。
 
 三条贯穿全流程的不变量：
 
