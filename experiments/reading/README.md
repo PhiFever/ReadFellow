@@ -14,12 +14,28 @@ uv run python experiments/reading/run.py pi "$base/runs/pi-q0-A/prompt.txt" "$ba
 
 每次最多 300 秒。模型可以运行 `./rf find`、`./rf toc` 和 `./rf read`，单次最多返回 6,000 字符，累计最多 24,000 字符。运行器只统计通过 `./rf` 取到的内容。预置材料大小需在运行前核对。Codex 在临时目录中使用允许联网的 workspace-write，pi 通过 `restrict.ts` 拦截查书命令以外的 shell 输入。只用于可信输入。检查实际命令、客户端二次截断、重试和超时后再计入结果。
 
-| 文件 | 用途 |
-|---|---|
-| prompt.txt、answer.txt | 客户端输入和最终回答 |
-| tools.jsonl | 命令参数、原始输出、截断后的输出和剩余额度 |
-| events.jsonl | 客户端事件及相对秒数，可核对哪些内容真正返回了模型 |
-| stderr、meta.json | 错误、退出状态、耗时和客户端报告的用量 |
+| 文件                   | 用途                                               |
+| ---------------------- | -------------------------------------------------- |
+| prompt.txt、answer.txt | 客户端输入和最终回答                               |
+| tools.jsonl            | 命令参数、原始输出、截断后的输出和剩余额度         |
+| events.jsonl           | 客户端事件及相对秒数，可核对哪些内容真正返回了模型 |
+| stderr、meta.json      | 错误、退出状态、耗时和客户端报告的用量             |
+
+## 第四轮查书对照
+
+在原命令末尾加 `--find-view index` 或 `--find-view windows` 可切换全书精确查找的输出。省略选项仍使用原 CLI。两种实验都不改书库。限定章节、查别名、JSON 输出和 `--limit 0` 仍交给原 CLI。
+
+- `index` 按书中顺序列出章节、命中数和可见摘要，每章附第一条命中片段，最多展示 `--limit` 个片段。
+- `windows` 取首次命中、前后各 20 行中命中行数最多的一处（并列取最早）、末次命中。各读前后 20 行，合并重叠或相接的范围，再附各章计数。正数 `--limit` 不调整这三处原文。两种展示都受运行器截断限制。
+
+另有独立的离线实验。把想核对的源文件行号传给下面的脚本，每行输出一个 JSON 对象。
+
+```sh
+uv run python experiments/reading/bridge.py 32283 160153 --collection sample
+uv run python experiments/reading/bridge.py 32283 160153 --collection sample --max-line 32283
+```
+
+脚本取覆盖该行、完整可读且序号最小的块。用块的已有向量检索一次，再用该行原文做一次全文检索。各取排名最靠前的三个其他章节，每章只保留首个匹配块的行号，另列相邻章节的可见标题和摘要。若无完整可读块，`seed` 为 null，三组结果为空。运行时无需 Ollama。结果只作导航，仍需用 `read` 核对原文。
 
 ## 生成盲评页
 
@@ -36,3 +52,23 @@ uv run python experiments/reading/blind.py "$base/runs" "$base/new-ballot"
 点「导出 JSON」保存整批结果。`reviews` 记录每轮选择和理由，平局和归组（`same`）都不计胜负。`answers` 每题一条，含题干、最终分组 `groups`（`representative` 为代表，`members` 包含代表）、保留的全部编号与原文 `retained`、底稿编号 `base`、底稿原文 `original` 和确认后的 `humanAnswer`。多份并列时 `winner` 为空。`additions` 记录用追加按钮加入的文字及其来源，即使后续手动删改也保留这条记录。未确认的改写放在 `draft`。导出文件与同批 `key.json` 按题号和匿名编号对应。重新生成会打乱顺序，须使用新目录。
 
 脚本只读成功的首轮记录。人物线用 `{codex,pi}-q{0,1,2,3}-{A,B,C,D,E}`，长篇题用 `{codex,pi}-long{0,1}-{A,overview}`。复跑用额外后缀，避免重复。原文、模型日志和个人偏好均留在本机。
+
+## 比较查询来源能否找回另一幕
+
+从仓库根目录运行。先确认 `sample` 已读完全书，并允许把题干和起点原文发给配置的云端模型。两个命令都可追加多个题目文件，同一目录的题合并输出。每次评测会覆盖该目录的两张 CSV，想合看新旧题就同时传入两个文件。
+
+```sh
+base=metadata/sample/eval/expansion-20261213
+uv run python experiments/reading/expand.py generate "$base/old-cases.json"
+uv run python experiments/reading/expand.py evaluate "$base/old-cases.json"
+```
+
+题目文件是 JSON 数组。旧题用 `questions` 和 `pairs`，新题用单个 `question` 和两幕的 `a.lines`、`b.lines`，默认算远章，分别以两幕首行为起点。章序号按行号重算。A 逐题查两幕，B 用首题和起点前后各 15 行的章内原文生成查询，检索后排除起点章。两种任务都比较原题、本地和云端改写。A 另重放旧日志的 `find` 词，B 另查起点块向量，有人工词时还查人工词及同块共现。
+
+- `generate` 串行调用本地 Qwen3 和云端 DeepSeek，每次请求 4 条查询。结果追加到 `queries.jsonl`，包括原始输出和失败原因。重跑跳过已有的任务、题名、题序或起点、来源组合。改题后请换目录或使用新的 case 名。
+- `evaluate` 不调用生成模型。它把查询向量按文本存进 `embeddings.json`，只给缺失的文本求向量。全文和向量各取前 300 块，混合检索融合这两份列表。产品默认按 `top_k × 10` 取候选。这里各次融合都保留前 300 块。`first` 只取首条查询，`merged` 按同一模式用 RRF 合并全部查询，保留日志中的重复调用。
+- `results.csv` 逐题记录命中的章排名、块排名、前六块覆盖的目标行数和耗时。向量化用时归到首次需要该文本的查询组，缓存命中记 0。首条和合并结果共用检索计时，混合检索包含两个通道的耗时，各行不能直接累加。
+- `summary.csv` 按任务、远近、来源、模式和合并方式统计。A 要求两幕各命中至少一行才算前六块命中，两个章都进前三才算 `ch3`，章排名取两者中较晚的一名。排名缺失按 301 计中位数。`logged` 按有查词记录的运行次数统计。
+- `timing.json` 记录冷热耗时（秒）、云端返回的费用和 Ollama 驻留快照。首次本地生成和首次向量化前都会卸载两个模型。云端首条单列，无法控制服务端冷启动。云端耗时包含限速等待和退避。
+
+书前未归章的块占一个块名次，不占章名次。为减少 WSL 跨文件系统读取的开销，评测在当前只读连接上允许 SQLite 映射最多 128 MiB。检索计时来自同一进程内的连续查询，不能直接推算逐次启动 CLI 的用时。

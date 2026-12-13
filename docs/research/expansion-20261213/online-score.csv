@@ -1,0 +1,33 @@
+client,case,hard,variant,status,a_seen,b_seen,both,both_at_call,calls,tool_chars,elapsed,input_tokens,piped,finds
+codex,baby_used_as_bait,0,new,done,1,1,1,15,16,21680,87.7,383088,0,婴儿 / 幼女 / 小女孩 / 小女孩 / 寄养 / 小女孩 / 小女孩 / 小女孩 / 别怕 / 冬忒 / 潘尼珂
+codex,baby_used_as_bait,0,old,done,1,1,1,8,12,20532,62.0,284463,0,婴儿 / 小女孩 / 小女孩 / 小女孩 / 小女孩 / 追踪 / 潘尼珂
+codex,broker_ghost_to_human,1,new,done,1,1,1,6,7,17427,55.5,143951,0,骗局 / 伯纳德
+codex,broker_ghost_to_human,1,old,done,1,1,1,8,9,19798,60.9,189798,0,骗局 / 伯纳德
+codex,lu_xuanyu_champion_to_vessel,1,new,done,0,1,0,,7,24000,52.8,188353,0,陆轩宇 / 陆轩宇 / 陆轩宇
+codex,lu_xuanyu_champion_to_vessel,1,old,done,0,1,0,,7,23984,54.1,187337,0,陆轩宇 / 陆轩宇 / 第二武神
+codex,professor_scifi_manuscript,0,new,done,1,1,1,6,6,15754,40.0,127272,0,写小说 / 景宏图
+codex,professor_scifi_manuscript,0,old,done,1,1,1,7,7,12192,44.7,130197,0,写小说 / 科幻小说 / 小说 / 景宏图
+codex,reckless_sister_overworked,0,new,done,1,1,1,7,9,18670,69.3,224206,0,绊 / 黄耦光 / 黄耦光 / 黄耦光
+codex,reckless_sister_overworked,0,old,done,1,1,1,4,7,15381,52.1,166570,0,绊 / 黄耦光 / 黄耦光
+codex,town_doctor_scheme,1,new,done,1,1,1,4,8,14492,55.6,180147,0,镇长 / 舒尔茨 / 舒尔茨 / 舒尔茨
+codex,town_doctor_scheme,1,old,done,1,1,1,4,7,13781,49.4,162623,0,医生 / 舒尔茨 / 舒尔茨
+codex,viehert_bluff_and_betrayal,0,new,done,0,1,0,,5,15474,39.8,113409,0,菲赫尔特 / 菲赫尔特
+codex,viehert_bluff_and_betrayal,0,old,done,0,1,0,,5,19417,39.5,118713,0,菲赫尔特
+codex,zhu_xinyu_ruthless_split,1,new,done,1,0,0,,8,24000,59.2,198769,0,祝心雨 / 权限 / 祝心雨 / 陆轩宇
+codex,zhu_xinyu_ruthless_split,1,old,done,1,0,0,,11,24000,73.3,253523,0,祝心雨 / 权限 / 祝心雨杀 / 核弹
+pi,baby_used_as_bait,0,new,timeout,1,0,0,,4,11839,300.0,27070,0,婴儿 / 诱饵 / 有诈
+pi,baby_used_as_bait,0,old,done,1,0,0,,9,24000,187.1,79137,0,诱饵 / 婴儿 / 惠美子 / 小女孩子 / 幼女 / 潘尼珂
+pi,broker_ghost_to_human,1,new,done,0,1,0,,6,13154,210.0,43243,0,骗局 / 伯纳德 / 老狄 / 伯纳德
+pi,broker_ghost_to_human,1,old,done,0,1,0,,7,16896,198.1,56823,0,经理 / 伯纳德
+pi,lu_xuanyu_champion_to_vessel,1,new,done,0,1,0,,8,24000,139.4,102412,0,陆轩宇 / 陆轩宇 / 陆轩宇 / 陆轩宇
+pi,lu_xuanyu_champion_to_vessel,1,old,done,0,1,0,,5,24000,108.1,63919,0,陆轩宇 / 陆轩宇
+pi,professor_scifi_manuscript,0,new,done,1,0,0,,7,24000,69.0,89993,0,教授 / 景宏图
+pi,professor_scifi_manuscript,0,old,done,1,1,1,4,4,13737,83.4,28264,0,小说 / 景宏图
+pi,reckless_sister_overworked,0,new,done,1,0,0,,8,24000,109.1,83409,0,绊 / 黄耦光 / 黄耦光 / 黄耦光
+pi,reckless_sister_overworked,0,old,done,1,1,1,6,7,23357,264.2,73558,0,师伯 / 黄耦光
+pi,town_doctor_scheme,1,new,done,0,0,0,,4,11734,127.0,28218,0,医生 / 舒尔茨 / 舒尔茨
+pi,town_doctor_scheme,1,old,timeout,0,0,0,,7,17771,300.0,38583,0,镇长 / 舒尔茨 / 舒尔茨 / 手臂
+pi,viehert_bluff_and_betrayal,0,new,done,0,1,0,,5,18058,83.7,47068,0,菲赫尔特 / 菲赫尔特
+pi,viehert_bluff_and_betrayal,0,old,done,0,1,0,,6,24000,268.7,64046,0,菲赫尔特
+pi,zhu_xinyu_ruthless_split,1,new,done,1,0,0,,6,24000,203.6,74483,0,祝心雨
+pi,zhu_xinyu_ruthless_split,1,old,timeout,1,0,0,,9,24000,300.0,76925,0,祝心雨 / 祝心雨

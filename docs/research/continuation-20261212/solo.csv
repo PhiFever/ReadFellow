@@ -1,0 +1,4 @@
+run,status,seconds,calls,reads,blocked,retries,errors,truncated,missing,chars,prompt_tokens,tools_tokens,input_total,cached,answer_chars
+pi-ask-chat,done,67.86,0,0,0,0,0,0,0,0,400,0,1271,512,292
+pi-ask-read,done,30.96,1,0,6,0,0,0,0,2040,400,1639,15381,11520,251
+pi-q2-read,timeout,300.01,4,2,1,0,0,1,0,8983,825,6192,16840,11264,0

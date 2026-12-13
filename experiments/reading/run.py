@@ -68,15 +68,22 @@ def record(file, **fields):
     file.flush()
 
 
-def lookup(args, timeout):
+def lookup(args, timeout, find_view):
     if not args or args[0] not in ("find", "read", "toc"):
         return 2, "Only ./rf find, read, toc are allowed.\n"
     for arg in args[1:]:
         if arg.startswith("--") and "--collection".startswith(arg.split("=")[0]):
             return 2, "Collection is fixed to sample.\n"
+    command = ["readfellow"]
+    if find_view and args[0] == "find":
+        command = [
+            sys.executable,
+            str(Path(__file__).with_name("find_views.py")),
+            find_view,
+        ]
     try:
         result = subprocess.run(
-            ["readfellow", *args, "--collection", "sample"],
+            [*command, *args, "--collection", "sample"],
             check=False,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -100,7 +107,7 @@ def tool_handler(start, log, meta):
             at = monotonic() - start
             limit = min(PER_CALL, TOTAL - meta["chars"])
             if limit:
-                code, raw = lookup(args, TIMEOUT - at)
+                code, raw = lookup(args, TIMEOUT - at, meta["find_view"])
             else:
                 code, raw = 3, ""
             output = raw
@@ -219,6 +226,7 @@ def main():
     parser.add_argument("client", choices=COMMANDS)
     parser.add_argument("prompt", type=Path)
     parser.add_argument("outdir", type=Path)
+    parser.add_argument("--find-view", choices=("index", "windows"))
     args = parser.parse_args()
     out = args.outdir
     out.mkdir(parents=True, exist_ok=True)
@@ -229,6 +237,7 @@ def main():
     command = COMMANDS[args.client]
     meta = {
         "client": args.client,
+        "find_view": args.find_view,
         "command": command,
         "status": "error",
         "exit_code": None,
