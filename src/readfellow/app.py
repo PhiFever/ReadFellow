@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 import time
+import unicodedata
 from bisect import bisect_right
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterator
@@ -8,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
 from . import analysis
@@ -29,6 +31,10 @@ from .models import (
     ChapterHits,
     ChapterMoments,
     ChapterSummary,
+    CheckedQuote,
+    Citation,
+    CitationRange,
+    CitationResult,
     DerivationSettings,
     Evidence,
     EvidenceMatch,
@@ -48,6 +54,7 @@ from .models import (
     NotesResult,
     PlanRead,
     ProgressFilter,
+    QuoteStatus,
     ReaderState,
     ReadLine,
     ReadResult,
@@ -730,6 +737,141 @@ def _reading_plan(candidates: list[_PlanCandidate]) -> list[PlanRead]:
         else:
             plan.append(part)
     return plan
+
+
+_LINE_RANGE = r"\d+(?:[ \t]*-[ \t]*\d+)?"
+_RANGE_SEPARATOR = r"[ \t]*[,，、;；][ \t]*"
+_PATH_CHAR = r"[\w./\\·-]"
+_CITATION = re.compile(
+    rf"(?<!{_PATH_CHAR})(?P<path>(?:[A-Za-z]:)?{_PATH_CHAR}+\.txt)[:：][ \t]*"
+    rf"(?P<ranges>{_LINE_RANGE}(?:{_RANGE_SEPARATOR}{_LINE_RANGE})*)"
+)
+_QUOTE_PAIRS = {"“": "”", "「": "」", "『": "』"}
+
+
+def _bare_text(text: str) -> str:
+    return "".join(
+        char
+        for char in text
+        if not char.isspace() and not unicodedata.category(char).startswith("P")
+    )
+
+
+def _parse_citations(
+    answer: str, filename: str, end: int
+) -> Iterator[tuple[int, Citation]]:
+    for match in _CITATION.finditer(answer):
+        path = match["path"]
+        local = PureWindowsPath(path).name == filename
+        ranges = []
+        for part in re.split(_RANGE_SEPARATOR, match["ranges"]):
+            first, _, last = part.partition("-")
+            start, stop = int(first), int(last or first)
+            if not local:
+                status = "other_source"
+            elif start > stop:
+                status = "invalid"
+            elif stop > end:
+                status = "outside_progress"
+            else:
+                status = "ok"
+            ranges.append(CitationRange(line_start=start, line_end=stop, status=status))
+        yield match.start(), Citation(source_path=path, ranges=ranges)
+
+
+def _quote_spans(answer: str) -> Iterator[tuple[int, str]]:
+    closing = []
+    for index, char in enumerate(answer):
+        if char in _QUOTE_PAIRS:
+            if not closing:
+                start = index + 1
+            closing.append(_QUOTE_PAIRS[char])
+        elif closing and char == closing[-1]:
+            closing.pop()
+            if not closing:
+                yield index + 1, answer[start:index]
+
+
+def _quote_status(
+    hits: list[list[int]],
+    nearby: list[tuple[int, int]],
+    all_ranges: list[tuple[int, int]],
+) -> QuoteStatus:
+    def covered(ranges: list[tuple[int, int]]) -> bool:
+        return all(
+            any(first <= line <= last for line in lines for first, last in ranges)
+            for lines in hits
+        )
+
+    if not hits:
+        return "skipped"
+    if not all(hits):
+        return "not_found"
+    if covered(nearby):
+        return "ok"
+    if covered(all_ranges):
+        return "other_citation"
+    return "uncited"
+
+
+def check_citations(
+    config: ReadFellowConfig, answer: str, collection: str, *, min_chars: int = 6
+) -> CitationResult:
+    if min_chars < 1:
+        raise ValueError("--min-chars must be positive")
+    with _read_collection(config, collection) as book:
+        cap = book.chapter_line_limit()
+        end = book.chapters[-1].line_end if book.chapters else 0
+        if cap is not None:
+            end = min(end, cap)
+        filename = PureWindowsPath(book.manifest.source_path).name
+        result = CitationResult(
+            progress=book.progress.description, quotes=[], citations=[]
+        )
+        local = {}
+        for position, citation in _parse_citations(answer, filename, end):
+            result.citations.append(citation)
+            if citation.ranges[0].status != "other_source":
+                local[position] = [(r.line_start, r.line_end) for r in citation.ranges]
+        all_ranges = list(
+            dict.fromkeys(pair for ranges in local.values() for pair in ranges)
+        )
+
+        quotes = []
+        matches: dict[str, list[int]] = {}
+        for after, text in _quote_spans(answer):
+            parts = (_bare_text(part) for part in text.split("…"))
+            fragments = [part for part in parts if len(part) >= min_chars]
+            quotes.append((after, text, fragments))
+            for fragment in fragments:
+                matches[fragment] = []
+
+        if matches:
+            for chapter, lines in _visible_chapters(book, cap):
+                for number, line in enumerate(lines, chapter.line_start):
+                    bare = _bare_text(line)
+                    for fragment, found in matches.items():
+                        if fragment in bare:
+                            found.append(number)
+
+        for after, text, fragments in quotes:
+            position = next((p for p in local if p >= after), None)
+            nearby = all_ranges
+            if position is not None and not re.search(
+                r"\n\s*\n", answer[after:position]
+            ):
+                nearby = local[position]
+            hits = [matches[part] for part in fragments]
+            result.quotes.append(
+                CheckedQuote(
+                    text=text,
+                    fragments=fragments,
+                    status=_quote_status(hits, nearby, all_ranges),
+                    nearby_ranges=nearby,
+                    found_lines=[lines[:5] for lines in hits],
+                )
+            )
+        return result
 
 
 def find_text(

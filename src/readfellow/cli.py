@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from itertools import batched, groupby
 from pathlib import Path
 from typing import get_args
@@ -18,6 +19,7 @@ from .app import (
     ProgressLimit,
     aliases,
     analyze,
+    check_citations,
     collection_status,
     find_text,
     fts_search,
@@ -35,7 +37,7 @@ from .app import (
     fetch_chunk as fetch_chunk_workflow,
 )
 from .config import CONFIG_FILE, ReadFellowConfig, load_config
-from .models import Evidence, MomentKind, ProgressFilter
+from .models import Evidence, MomentKind, ProgressFilter, QuoteStatus
 
 CHAPTER_DETAIL_LIMIT = 150
 READ_RANGE_FORMAT = "A[-B][,C[-D]...]"
@@ -142,6 +144,13 @@ def build_parser(config: ReadFellowConfig) -> argparse.ArgumentParser:
 
     toc = subparsers.add_parser("toc", help="list chapters within progress")
     read = subparsers.add_parser("read", help="read numbered source lines")
+    cite = subparsers.add_parser("cite", help="check quotes and cited source lines")
+    add_collection(cite)
+    cite.add_argument("--file", type=Path, help="UTF-8 answer file (default: stdin)")
+    cite.add_argument(
+        "--min-chars", type=int, default=6, help="minimum fragment length (default 6)"
+    )
+    cite.add_argument("--json", action="store_true", help="print one JSON object")
     notes = subparsers.add_parser("notes", help="read chapter moments and identities")
     alias_cmd = subparsers.add_parser(
         "aliases", help="list confirmed aliases within progress"
@@ -339,6 +348,41 @@ def command_progress(args: argparse.Namespace, config: ReadFellowConfig) -> int:
     )
     print(f"progress: {boundary}\nset at: {state.set_at} UTC")
     return 0
+
+
+def command_cite(args: argparse.Namespace, config: ReadFellowConfig) -> int:
+    answer = args.file.read_text(encoding="utf-8") if args.file else sys.stdin.read()
+    result = check_citations(config, answer, args.collection, min_chars=args.min_chars)
+    problems = [q for q in result.quotes if q.status not in ("ok", "skipped")]
+    bad_ranges = [
+        (citation.source_path, r)
+        for citation in result.citations
+        for r in citation.ranges
+        if r.status in ("invalid", "outside_progress")
+    ]
+    if args.json:
+        print(json.dumps(result.model_dump(), ensure_ascii=False))
+    else:
+        counts = Counter(q.status for q in result.quotes)
+        summary = ", ".join(f"{counts[s]} {s}" for s in get_args(QuoteStatus))
+        print(
+            f"{len(result.quotes)} quotes: {summary}; "
+            f"{len(result.citations)} citations, {len(bad_ranges)} range problems"
+        )
+        for quote in problems:
+            text = re.sub(r"[\r\n\t]", " ", quote.text)
+            if len(text) > 60:
+                text = text[:60] + "…"
+            if quote.status == "not_found":
+                detail = ",".join(f"{a}-{b}" for a, b in quote.nearby_ranges) or "-"
+            else:
+                detail = "; ".join(
+                    ",".join(map(str, lines)) for lines in quote.found_lines
+                )
+            print(f"{quote.status}\t{text}\t{detail}")
+        for path, r in bad_ranges:
+            print(f"{r.status}\t{path}\t{r.line_start}-{r.line_end}")
+    return 3 if problems or bad_ranges else 0
 
 
 def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
@@ -696,6 +740,8 @@ def main(argv: list[str] | None = None) -> int:
             return command_analyze(args, config)
         if args.command == "progress":
             return command_progress(args, config)
+        if args.command == "cite":
+            return command_cite(args, config)
         if args.command in ("toc", "read", "find", "notes", "aliases", "timeline"):
             return command_reading(args, config)
         if args.command == "index":

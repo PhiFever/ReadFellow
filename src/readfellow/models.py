@@ -290,6 +290,32 @@ class ReadResult(ReadFellowModel):
     next_lines: list[tuple[int, int]] | None = None
 
 
+class CitationRange(NoteLines):
+    status: Literal["ok", "invalid", "outside_progress", "other_source"]
+
+
+class Citation(ReadFellowModel):
+    source_path: str
+    ranges: list[CitationRange]
+
+
+QuoteStatus = Literal["ok", "not_found", "other_citation", "uncited", "skipped"]
+
+
+class CheckedQuote(ReadFellowModel):
+    text: str
+    fragments: list[str]
+    status: QuoteStatus
+    nearby_ranges: list[tuple[int, int]]
+    found_lines: list[list[int]]
+
+
+class CitationResult(ReadFellowModel):
+    progress: str
+    quotes: list[CheckedQuote]
+    citations: list[Citation]
+
+
 class ChapterHits(ReadFellowModel):
     summary: str | None = None
     ordinal: int
