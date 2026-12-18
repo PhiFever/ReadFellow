@@ -455,49 +455,64 @@ def read_passage(
     config: ReadFellowConfig,
     collection: str,
     *,
-    chapters: tuple[int, int] | None = None,
-    lines: tuple[int, int] | None = None,
+    chapters: list[tuple[int, int]] | None = None,
+    lines: list[tuple[int, int]] | tuple[int, int] | None = None,
     progress: ProgressLimit | None = None,
 ) -> ReadResult:
     if (chapters is None) == (lines is None):
         raise ValueError("choose --chapters or --lines")
     with _read_collection(config, collection, progress) as book:
-        cap = book.chapter_line_limit()
-        if lines:
-            first, last = lines
-        else:
+        if lines is None:
             assert chapters is not None
-            selected = [
-                c for c in book.chapters if chapters[0] <= c.ordinal <= chapters[1]
-            ]
-            if not selected:
-                raise ValueError("no chapters in requested range")
-            first, last = selected[0].line_start, selected[-1].line_end
-        end = min(last, cap) if cap is not None else last
-        if first > end:
+            lines = []
+            for first, last in chapters:
+                selected = [c for c in book.chapters if first <= c.ordinal <= last]
+                if not selected:
+                    raise ValueError("no chapters in requested range")
+                lines.append((selected[0].line_start, selected[-1].line_end))
+        elif isinstance(lines, tuple):
+            lines = [lines]
+
+        ranges: list[tuple[int, int]] = []
+        for first, last in sorted(lines):
+            if ranges and first <= ranges[-1][1] + 1:
+                start, end = ranges[-1]
+                ranges[-1] = (start, max(end, last))
+            else:
+                ranges.append((first, last))
+
+        cap = book.chapter_line_limit()
+        clipped_at = None
+        if cap is not None and ranges and ranges[-1][1] > cap:
+            clipped_at = cap
+            ranges = [(a, min(b, cap)) for a, b in ranges if a <= cap]
+        if not ranges:
             raise ValueError("requested range is outside reading progress")
         result = ReadResult(
             progress=book.progress.description,
             lines=[],
-            clipped_at=end if end < last else None,
+            clipped_at=clipped_at,
             truncated=False,
         )
         remaining = READ_CHAR_LIMIT
-        for chapter, texts in _visible_chapters(book, end, chapters, first):
-            for number, text in enumerate(texts, chapter.line_start):
-                if number < first:
-                    continue
-                row = ReadLine(number=number, text=text)
-                size = row.output_chars()
-                if size > remaining:
-                    room = remaining - (size - len(text))
-                    if room >= 0:
-                        result.lines.append(ReadLine(number=number, text=text[:room]))
-                    result.truncated = True
-                    result.next_lines = (number, end)
-                    return result
-                result.lines.append(row)
-                remaining -= size
+        for i, (first, end) in enumerate(ranges):
+            for chapter, texts in _visible_chapters(book, end, start=first):
+                for number, text in enumerate(texts, chapter.line_start):
+                    if number < first:
+                        continue
+                    row = ReadLine(number=number, text=text)
+                    size = row.output_chars()
+                    if size > remaining:
+                        room = remaining - (size - len(text))
+                        if room >= 0:
+                            result.lines.append(
+                                ReadLine(number=number, text=text[:room])
+                            )
+                        result.truncated = True
+                        result.next_lines = [(number, end), *ranges[i + 1 :]]
+                        return result
+                    result.lines.append(row)
+                    remaining -= size
         if not result.lines:
             raise ValueError("no chapter text in requested range")
         return result

@@ -98,6 +98,35 @@ def test_read_clips_at_saved_line(indexed_cli, capsys):
     output = capsys.readouterr()
     assert output.out.splitlines() == ["     3\t第二章 之后"]
     assert "clipped to line 3" in output.err
+    assert indexed_cli("read", "--lines", "1,4") == 0
+    output = capsys.readouterr()
+    assert output.out.splitlines() == ["     1\t第一章 开始"]
+    assert "clipped to line 3" in output.err
+
+
+def test_read_multiple_ranges(indexed_cli, capsys, monkeypatch):
+    assert indexed_cli("progress", "set", "--all") == 0
+    capsys.readouterr()
+    assert indexed_cli("read", "--lines", "4,1") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "     1\t第一章 开始",
+        "…",
+        "     4\t尤基发现了秘密。",
+    ]
+    assert indexed_cli("read", "--lines", "1-2,2-3") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "     1\t第一章 开始",
+        "     2\t尤基修好了机器。",
+        "     3\t第二章 之后",
+    ]
+
+    monkeypatch.setattr(app, "READ_CHAR_LIMIT", 26)
+    assert indexed_cli("read", "--lines", "1-2,4", "--json") == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert result["lines"][-1] == {"number": 2, "text": "尤基修好"}
+    assert result["next_lines"] == [[2, 2], [4, 4]]
+    assert "continue with --lines 2-2,4-4" in output.err
 
 
 def test_find_counts_only_visible_matching_lines(indexed_cli, capsys):
@@ -240,12 +269,12 @@ def test_read_resumes_partial_line_within_progress(indexed_cli, capsys, monkeypa
     output = capsys.readouterr()
     first = json.loads(output.out)
     assert first["lines"][-1] == {"number": 2, "text": "尤基修好"}
-    assert first["next_lines"] == [2, 3]
+    assert first["next_lines"] == [[2, 3]]
     assert "26 character limit reached; continue with --lines 2-3" in output.err
     assert indexed_cli("read", "--lines", "2-3", "--json") == 0
     second = json.loads(capsys.readouterr().out)
     assert second["lines"][0] == {"number": 2, "text": "尤基修好了机器。"}
-    assert second["next_lines"] == [3, 3]
+    assert second["next_lines"] == [[3, 3]]
     assert indexed_cli("read", "--lines", "3-3", "--json") == 0
     last = json.loads(capsys.readouterr().out)
     assert last["lines"] == [{"number": 3, "text": "第二章 之后"}]

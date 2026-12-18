@@ -38,6 +38,7 @@ from .config import CONFIG_FILE, ReadFellowConfig, load_config
 from .models import Evidence, MomentKind, ProgressFilter
 
 CHAPTER_DETAIL_LIMIT = 150
+READ_RANGE_FORMAT = "A[-B][,C[-D]...]"
 
 
 def valid_collection_name(value: str) -> str:
@@ -156,10 +157,16 @@ def build_parser(config: ReadFellowConfig) -> argparse.ArgumentParser:
     )
     ranges = read.add_mutually_exclusive_group(required=True)
     ranges.add_argument(
-        "--chapters", type=number_range, metavar="A[-B]", help="inclusive toc ordinals"
+        "--chapters",
+        type=read_ranges,
+        metavar=READ_RANGE_FORMAT,
+        help="inclusive toc ordinals",
     )
     ranges.add_argument(
-        "--lines", type=number_range, metavar="A[-B]", help="inclusive source lines"
+        "--lines",
+        type=read_ranges,
+        metavar=READ_RANGE_FORMAT,
+        help="inclusive source lines",
     )
     find = subparsers.add_parser(
         "find", help="find lines containing an exact substring"
@@ -198,6 +205,15 @@ def number_range(value: str) -> tuple[int, int]:
         if 1 <= first <= last:
             return first, last
     raise argparse.ArgumentTypeError("expected N or A-B with 1 <= A <= B")
+
+
+def read_ranges(value: str) -> list[tuple[int, int]]:
+    try:
+        return [number_range(part) for part in value.split(",")]
+    except argparse.ArgumentTypeError:
+        raise argparse.ArgumentTypeError(
+            f"expected {READ_RANGE_FORMAT} without spaces, with 1 <= A <= B in each range"
+        ) from None
 
 
 def add_progress_args(parser: argparse.ArgumentParser) -> None:
@@ -361,8 +377,12 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
         if result.clipped_at is not None:
             print(f"clipped to line {result.clipped_at}", file=sys.stderr)
         if not args.json:
+            previous = None
             for row in result.lines:
+                if previous is not None and row.number != previous + 1:
+                    print("…")
                 print(row.numbered())
+                previous = row.number
     elif args.command == "aliases":
         result = aliases(config, args.name, args.collection, progress=progress)
         if not args.json:
@@ -492,8 +512,8 @@ def command_reading(args: argparse.Namespace, config: ReadFellowConfig) -> int:
     if args.command in ("read", "notes") and result.truncated:
         hint = "narrow the range"
         if args.command == "read":
-            first, last = result.next_lines
-            hint = f"continue with --lines {first}-{last}"
+            ranges = ",".join(f"{first}-{last}" for first, last in result.next_lines)
+            hint = f"continue with --lines {ranges}"
         print(f"{app.READ_CHAR_LIMIT} character limit reached; {hint}", file=sys.stderr)
     if args.json:
         print(json.dumps(result.model_dump(), ensure_ascii=False))
