@@ -76,13 +76,13 @@ uv run readfellow fetch bdd935754e17_000001 --collection smoke
 
 置于子命令**之前**，对所有子命令生效：
 
-| 参数 | 默认值来源 | 说明 |
-|---|---|---|
-| `--config` | `config.yaml` | 换一份配置文件 |
-| `--library-dir` | `paths.library_dir` | 书库目录，默认 `library/` |
-| `--ollama-url` | `ollama.base_url` | Ollama 端点 |
-| `--model` | `ollama.embedding_model` | 索引使用的 embedding 模型 |
-| `--keep-alive` | `ollama.keep_alive` | 模型驻留时间 |
+| 参数            | 默认值来源               | 说明                      |
+| --------------- | ------------------------ | ------------------------- |
+| `--config`      | `config.yaml`            | 换一份配置文件            |
+| `--library-dir` | `paths.library_dir`      | 书库目录，默认 `library/` |
+| `--ollama-url`  | `ollama.base_url`        | Ollama 端点               |
+| `--model`       | `ollama.embedding_model` | 索引使用的 embedding 模型 |
+| `--keep-alive`  | `ollama.keep_alive`      | 模型驻留时间              |
 
 ```sh
 uv run readfellow --ollama-url http://192.168.1.10:11434 search "问题" --collection sample
@@ -94,15 +94,15 @@ uv run readfellow --ollama-url http://192.168.1.10:11434 search "问题" --colle
 uv run readfellow index <文档.txt> --collection sample --rebuild
 ```
 
-| 参数 | 默认 | 说明 |
-|---|---|---|
-| `--collection` | `sample` | 集合名，支持字母、数字、下划线和连字符 |
-| `--chunk-chars` | 2400 | 目标 chunk 字符数 |
-| `--overlap-chars` | 240 | 相邻 chunk 的尾部重叠 |
-| `--batch-size` | 8 | 每批 embedding 数量 |
-| `--limit` | 0（不限） | 只索引前 N 个 chunk |
-| `--rebuild` | off | 重建集合，换模型 / 换切块参数时必须加 |
-| `--no-optimize` | off | 跳过最后的 FTS5 优化 |
+| 参数              | 默认      | 说明                                   |
+| ----------------- | --------- | -------------------------------------- |
+| `--collection`    | `sample`  | 集合名，支持字母、数字、下划线和连字符 |
+| `--chunk-chars`   | 2400      | 目标 chunk 字符数                      |
+| `--overlap-chars` | 240       | 相邻 chunk 的尾部重叠                  |
+| `--batch-size`    | 8         | 每批 embedding 数量                    |
+| `--limit`         | 0（不限） | 只索引前 N 个 chunk                    |
+| `--rebuild`       | off       | 重建集合，换模型 / 换切块参数时必须加  |
+| `--no-optimize`   | off       | 跳过最后的 FTS5 优化                   |
 
 每批成功后，原文、分词索引和向量一起提交。重跑会跳过已存且文本哈希一致的 chunk。源文件、切块参数、模型或维度改变时需要 `--rebuild`。
 
@@ -177,11 +177,11 @@ uv run readfellow status --collection sample
 
 每本书单独保存进度。首次读取前运行 `progress set V:N` 或 `progress set --line N`。已读完全书可用 `progress set --all`。用 `progress show` 查看。读取命令都接受以下单次限制。
 
-| 参数 | 语义 |
-|---|---|
+| 参数                       | 语义                                                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `--max-chapter N` 或 `V:N` | 按书内章号定位，可以加卷号（如 `2:50`）。卷号由章号回到「第一章」推出。撞号时报错，并列出每个候选对应的 `--max-line`。只用结束行在下一节标题之前的 chunk；下一节不一定有章号，比如作者的话 |
-| `--max-line N` | 只用结束行号 ≤ N 的 chunk |
-| `--max-chunk-index N` | 只用 `chunk_index` ≤ N 的 chunk |
+| `--max-line N`             | 只用结束行号 ≤ N 的 chunk                                                                                                                                                                  |
+| `--max-chunk-index N`      | 只用 `chunk_index` ≤ N 的 chunk                                                                                                                                                            |
 
 ```sh
 uv run readfellow search "他的真实身份"  --collection sample --max-chapter 1:50
@@ -197,7 +197,13 @@ uv run readfellow fetch  <chunk-id>      --collection sample --max-chapter 1:50
 
 `library/<collection>.db` 保存书目、完整章节、chunk 原文、FTS5 索引和向量。可以单独复制这个文件。源文件在场时会核对哈希，内容发生变化后需要重新运行 `index --rebuild`，然后重新设置进度。源文件缺失时仍可用书库中的行号限制进度，检索和取回原文。
 
-## 6. 开发
+## 6. 读书工作区
+
+和读者讨论书时，不要在仓库里开会话。运行 `reader/launch.sh claude`（也可以换成 `codex` 或 `pi`，后面的参数原样传给客户端），会在 bubblewrap 里打开 `~/reading`。客户端沿用系统里装好的程序和 `~` 下的配置。`/mnt` 整个遮掉，只挂回运行 readfellow 需要的 `src/`、`pyproject.toml`、`uv.lock`、`.venv`、`config.yaml` 和 `library/`，所以看不到 `corpus/` 和仓库里的其他文件。
+
+工作区里的 `CLAUDE.md`、skill 和 hook 都来自 `reader/`。skill 同时挂在 `.claude/skills` 和 `.agents/skills` 下，Codex 和 pi 也能读到。hook 只对 Claude Code 生效，因为 Codex 和 pi 的 hook 桥只读全局配置。PreToolUse 的 `guard_source.py` 拦截直接读 `corpus/` 和用 sqlite3 查库。Stop 的 `cite_stop.py` 在每次回答结束时运行 `readfellow cite`。发现问题时，它把问题清单退回给模型，让模型给读者补一段更正。每轮最多退回一次。
+
+## 7. 开发
 
 ```sh
 uv run pytest                                   # 全量测试（约 3s，完全离线）

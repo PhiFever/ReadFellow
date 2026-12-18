@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-GUARD = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "guard_source.py"
+GUARD = Path(__file__).resolve().parents[1] / "reader" / "hooks" / "guard_source.py"
 
 
 def run_guard(tool_name: str, tool_input: dict) -> int:
