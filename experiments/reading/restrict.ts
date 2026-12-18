@@ -5,10 +5,18 @@ export default function restrict(pi: ExtensionAPI) {
   pi.on("tool_call", (event) => {
     if (event.toolName === "bash") {
       const command = String(event.input.command).trim();
-      if (/^\.\/rf (find|read|toc)( +[\p{L}\p{N}_.:,，。、？！“”-]+| +'[^'\r\n]+'| +"[^"$`\\!\r\n]+")*$/u.test(command)) {
+      if (
+        /^\.\/rf (find|read|toc)( +[\p{L}\p{N}_.:,，。、？！“”-]+| +'[^'\r\n]+'| +"[^"$`\\!\r\n]+")*$/u.test(
+          command,
+        )
+      ) {
         return;
       }
     }
-    return { block: true, reason: "只能直接执行一条 ./rf find、read 或 toc 命令。额度耗尽请作答。" };
+    return {
+      block: true,
+      reason:
+        "命令被拒：只能直接执行一条 ./rf find、read 或 toc 命令。当前目录就是 ./rf 所在目录，不要加 cd、管道、重定向或其他命令。",
+    };
   });
 }
