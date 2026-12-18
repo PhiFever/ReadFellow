@@ -13,7 +13,7 @@ from threading import Thread, Timer
 from time import monotonic
 
 TIMEOUT = 300
-PER_CALL = 6000
+PER_CALL = 12000
 TOTAL = 24000
 COMMANDS = {
     "codex": [
@@ -70,10 +70,10 @@ def record(file, **fields):
 
 def lookup(args, timeout, find_view):
     if not args or args[0] not in ("find", "read", "toc"):
-        return 2, "Only ./rf find, read, toc are allowed.\n"
+        return 2, "Only ./rf find, read, toc are allowed.\n", ""
     for arg in args[1:]:
         if arg.startswith("--") and "--collection".startswith(arg.split("=")[0]):
-            return 2, "Collection is fixed to sample.\n"
+            return 2, "Collection is fixed to sample.\n", ""
     command = ["readfellow"]
     if find_view and args[0] == "find":
         command = [
@@ -86,15 +86,18 @@ def lookup(args, timeout, find_view):
             [*command, *args, "--collection", "sample"],
             check=False,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+            capture_output=True,
             timeout=timeout,
         )
-        return result.returncode, result.stdout.decode(errors="replace")
+        return (
+            result.returncode,
+            result.stdout.decode(errors="replace"),
+            result.stderr.decode(errors="replace"),
+        )
     except subprocess.TimeoutExpired as exc:
-        return 124, (exc.stdout or b"").decode(errors="replace")
+        return 124, (exc.stdout or b"").decode(errors="replace"), ""
     except OSError as exc:
-        return 1, f"{exc}\n"
+        return 1, f"{exc}\n", ""
 
 
 def tool_handler(start, log, meta):
@@ -105,11 +108,11 @@ def tool_handler(start, log, meta):
             self.connection.settimeout(max(0.001, TIMEOUT - at))
             args = json.loads(self.rfile.readline())
             at = monotonic() - start
-            limit = min(PER_CALL, TOTAL - meta["chars"])
+            limit = max(0, min(PER_CALL, TOTAL - meta["chars"]))
             if limit:
-                code, raw = lookup(args, TIMEOUT - at, meta["find_view"])
+                code, raw, err = lookup(args, TIMEOUT - at, meta["find_view"])
             else:
-                code, raw = 3, ""
+                code, raw, err = 3, "", ""
             output = raw
             if len(raw) > limit:
                 marker = (
@@ -120,6 +123,9 @@ def tool_handler(start, log, meta):
                 if limit < len(marker):
                     marker = "…"
                 output = raw[: limit - len(marker)] + marker
+            truncated = output != raw
+            output += err
+            raw += err
             meta["chars"] += len(output)
             meta["calls"] += 1
             notice = "追加阅读预算已耗尽，请直接作答。\n" if not limit else ""
@@ -132,7 +138,7 @@ def tool_handler(start, log, meta):
                 at=at,
                 elapsed=monotonic() - start - at,
                 exit_code=code,
-                truncated=output != raw,
+                truncated=truncated,
                 remaining=TOTAL - meta["chars"],
             )
             try:

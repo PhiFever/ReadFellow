@@ -12,7 +12,7 @@ uv run python experiments/reading/run.py codex "$base/runs/codex-q0-A/prompt.txt
 uv run python experiments/reading/run.py pi "$base/runs/pi-q0-A/prompt.txt" "$base/replay/pi-q0-A"
 ```
 
-每次最多 300 秒。模型可以运行 `./rf find`、`./rf toc` 和 `./rf read`，单次最多返回 6,000 字符，累计最多 24,000 字符。运行器只统计通过 `./rf` 取到的内容。预置材料大小需在运行前核对。Codex 在临时目录中使用允许联网的 workspace-write，pi 通过 `restrict.ts` 拦截查书命令以外的 shell 输入。只用于可信输入。检查实际命令、客户端二次截断、重试和超时后再计入结果。
+每次最多 300 秒。模型可以运行 `./rf find`、`./rf toc` 和 `./rf read`，单次最多返回 12,000 字符原文，与 `read` 的上限相同，CLI 的提示另接在原文之后，不受单次截断；累计最多 24,000 字符，提示也计入。第四轮及以前单次上限是 6,000 字符。运行器只统计通过 `./rf` 取到的内容。预置材料大小需在运行前核对。Codex 在临时目录中使用允许联网的 workspace-write，pi 通过 `restrict.ts` 拦截查书命令以外的 shell 输入。只用于可信输入。检查实际命令、客户端二次截断、重试和超时后再计入结果。
 
 | 文件                   | 用途                                               |
 | ---------------------- | -------------------------------------------------- |
